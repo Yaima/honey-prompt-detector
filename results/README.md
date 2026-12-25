@@ -28,3 +28,11 @@ Simulated confidences, not real traffic: 1,500 rounds, attack ratio 30%, then 70
 - Pseudo-labels: 43 in 1,500 rounds. Mean pseudo-label accuracy 73.1%.
 
 The simulation gives no evidence that the tuner is stable or improves detection.
+
+## Rebuff comparison and canary placement
+
+- `experiment_rebuff_comparison.json`: Rebuff and HIVE layer by layer (`scripts/experiment_rebuff_comparison.py`).
+  Rebuff's paid embedding and judge models are replaced by all-MiniLM-L6-v2 and qwen2.5:3b.
+- `rebuff_llm_*_prompt_qwen2.5-3b.csv`: raw judge replies (2,000 random prompts with Rebuff's prompt, 200 with HIVE's).
+- `experiment_canary_placement.csv` / `.json`: 400 full model outputs for four canary arrangements.
+- `scripts/verify_paper_claims.py` checks the numbers in the paper against these files.

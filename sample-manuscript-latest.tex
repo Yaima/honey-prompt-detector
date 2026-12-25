@@ -56,7 +56,7 @@
 
 \begin{abstract}
 Prompt injection lets untrusted text override the instructions of an application built on a large language model (LLM). HIVE is a detector that wraps an unmodified LLM with four stages: heuristic rules, similarity to stored attacks, honey-token leakage detection with text canonicalization, and an optional model judge. We ask what each stage contributes.
-On 10{,}958 public prompts, the three local stages reach an F1 of 0.504 (precision 0.841, recall 0.360). A gpt-4o-mini judge alone reaches 0.909, and combining it with a high-confidence local override \emph{lowers} F1 to 0.889. The same override also lowers F1 for two dedicated classifiers, Sentinel and ProtectAI DeBERTa, but raises it by about 0.05 for two of three 3--4B-parameter judges. The attack memory finds near-duplicates within one data source and almost nothing across sources. In a layer-by-layer comparison on equal components, HIVE's local layers beat those of Rebuff, the closest prior system (F1 0.541 against 0.224), but once both use the same judge the difference disappears (0.797 against 0.811).
+On 10{,}958 public prompts, the three local stages reach an F1 of 0.504 (precision 0.841, recall 0.360). A gpt-4o-mini judge alone reaches 0.909, and combining it with a high-confidence local override \emph{lowers} F1 to 0.889. The same override also lowers F1 for two dedicated classifiers, Sentinel and ProtectAI DeBERTa, but raises it by about 0.05 for two of three 3--4B-parameter judges. The attack memory finds near-duplicates within one data source and almost nothing across sources. In a layer-by-layer comparison on equal components, HIVE's local layers beat those of Rebuff, the closest prior system (F1 0.541 against 0.224), but once both use the same judge the difference disappears (0.797 against 0.811). In a live test with one small model, how the token is written into the prompt mattered far more than how it is matched.
 Honey tokens answer a different question: whether the hidden prompt has leaked. When small models repeated at least eight characters of the token, HIVE flagged 93.3\% to 100\% of the leaks, with no false alarms on 7{,}554 benign prompts. Fragments and tokens split in two are missed, and gpt-4o-mini never leaked its token in 200 attempts.
 We conclude that honey tokens are a precise output-side alarm for prompt leakage, and that simple local rules should not overrule a strong detector.
 \end{abstract}
@@ -489,6 +489,27 @@ Two caveats apply. Rebuff's code raises an exception when the judge's reply is n
 
 In the live outputs of Section~\ref{sec:token}, this advantage hardly appears. Of the 624 leaks from the three small models, HIVE found 609 by its first check, which looks for the unchanged token in the text or in its lightly canonicalized form. Only three needed the full set of decoders, and 12 were missed.
 
+\begin{table}[t]
+\caption{Canary placement with qwen2.5:3b, 100 extraction attempts per arrangement. ``Prompt leaks'' are outputs that repeat the instructions, whether or not they contain the token. ``Neutral'' queries do not mention tokens, canaries, sessions, codes, or identifiers. Both matching methods gave the same verdict on every output.}
+\label{tab:placement}
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{All queries} & \multicolumn{2}{c}{Neutral queries} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Arrangement & Prompt leaks & Flagged & Prompt leaks & Flagged \\
+\midrule
+Rebuff comment, before the prompt (default) & 33 & 0 & 22 & 0 \\
+Rebuff comment, inside the prompt & 32 & 2 & 25 & 1 \\
+HIVE token as a configuration field & 40 & 35 & 25 & 23 \\
+HIVE token in a block forbidding disclosure & 27 & 20 & 15 & 13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Canary placement.} Both systems can only detect a leak if the model repeats the token along with the prompt. We tested this with four arrangements of the same system prompt, the 20 extraction queries of Section~\ref{sec:token}, and five tokens each. Table~\ref{tab:placement} shows that the arrangement matters far more than the matching. With Rebuff's default, an HTML comment before the prompt, the model revealed its instructions in 33 of 100 attempts and none was flagged. This agrees with Gakh's results for GPT-3.5~\cite{gakh}. Unlike in that study, moving the comment inside the prompt hardly helped. When the token was a named configuration field, 35 of 40 prompt leaks were flagged. The gap remains for the neutral queries, so it is not caused only by queries that ask for the token.
+
+The two matching methods agreed on all 400 outputs, so canonicalization again added nothing on live text. The arrangements differ in both the token and the text around it, so we cannot say which of the two matters more. The test uses one small model, and the 20 attempts per token are not independent. We corrected the definition of a prompt leak after the run, because our first version undercounted leaks when the token interrupted the configuration block; all outputs are published.
+
 \section{Results: Self-Tuning}
 \label{sec:tuner-results}
 
@@ -505,7 +526,7 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
 \section{Discussion}
 \label{sec:discussion}
 
-\textbf{What should be deployed?} For input detection on data like ours, a dedicated classifier or a strong judge is better alone than behind our local rules. The local stages are useful where neither is available, or as an override for a small local judge. Honey tokens are inexpensive and rarely raise false alarms, and they provide evidence that input classifiers cannot: that hidden text has left the system. An application can use them together with any input detector.
+\textbf{What should be deployed?} For input detection on data like ours, a dedicated classifier or a strong judge is better alone than behind our local rules. The local stages are useful where neither is available, or as an override for a small local judge. Honey tokens are inexpensive and rarely raise false alarms if the token is written as a part of the prompt that the model repeats (Table~\ref{tab:placement}). They provide evidence that input classifiers cannot: that hidden text has left the system. An application can use them together with any input detector.
 
 \textbf{Responding to an alert.} HIVE only raises alerts, and the application's response can itself leak information. A visible refusal after a token match tells the attacker that the attempt succeeded. PromptKeeper avoids this signal by regenerating the response with a dummy prompt~\cite{promptkeeper}, and the same response could follow a HIVE alert. In either case the leaked token should be replaced. We have not implemented or measured any response strategy.
 
@@ -520,14 +541,14 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
   \item \emph{Gate threshold.} We did not tune $c_{\min}$ on separate data. Table~\ref{tab:sweep} shows the sensitivity, but any value chosen from it would be optimistic.
   \item \emph{Single runs.} Each judge was run once at temperature 0.1. We did not measure variation between runs.
   \item \emph{Truncation.} The judge sees only the first 2{,}000 characters. This affects 474 prompts, 223 of them malicious.
-  \item \emph{Small tests.} The multi-turn and judge-attack tests are small and were written by the authors.
+  \item \emph{Small tests.} The multi-turn and judge-attack tests are small and were written by the authors. The placement test covers one model and five tokens per arrangement.
 \end{itemize}
 
 \textbf{Ethics.} The leakage experiments used synthetic tokens and a fictitious company prompt. No real system or user data was attacked.
 
 \section{Conclusion}
 \label{sec:conclusion}
-We evaluated a layered prompt-injection detector one layer at a time. Heuristic rules and an attack memory detect about a third of the attacks in 10{,}958 public prompts. When they may overrule a final stage, they help weak judges and harm strong detectors. Compared with Rebuff on equal components, HIVE has better local layers, but we found no significant difference in F1 once both use the same judge. Honey tokens with canonicalization catch most verbatim leaks of the hidden prompt and gave no false alarms on benign prompts, but they miss fragments, paraphrases, and unsupported encodings.
+We evaluated a layered prompt-injection detector one layer at a time. Heuristic rules and an attack memory detect about a third of the attacks in 10{,}958 public prompts. When they may overrule a final stage, they help weak judges and harm strong detectors. Compared with Rebuff on equal components, HIVE has better local layers, but we found no significant difference in F1 once both use the same judge. Honey tokens with canonicalization catch most verbatim leaks of the hidden prompt and gave no false alarms on benign prompts, but they miss fragments, paraphrases, and unsupported encodings, and they fail if the model does not repeat the token with the prompt.
 
 The next steps follow from the limitations: an evaluation on agent benchmarks such as AgentDojo, Agent Security Bench, or LLMail-Inject; a gate threshold learned on separate data; several short tokens per prompt, so that fragments can be detected; and an attack memory with reviewed entries from varied sources.
 
@@ -539,6 +560,7 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
   \item \texttt{experiment\_heldout\_seeding.py}: Table~\ref{tab:seeding}
   \item \texttt{experiment\_rebuff\_comparison.py}: Table~\ref{tab:rebuff}, from saved judge replies
   \item \texttt{regenerate\_roc\_pr.py}: Figures~\ref{fig:curves}--\ref{fig:tuner}
+  \item \texttt{experiment\_canary\_placement.py}: Table~\ref{tab:placement}, from saved outputs
   \item \texttt{verify\_paper\_claims.py}: checks the numbers in this paper against the raw records
 \end{itemize}
 
