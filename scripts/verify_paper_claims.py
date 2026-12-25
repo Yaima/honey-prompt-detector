@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 R = ROOT / "results"
 csv.field_size_limit(10**9)
-TEX = (ROOT / "sample-manuscript-latest.tex").read_text(encoding="utf-8")
+TEX = (Path(sys.argv[1]) if sys.argv[1:] and sys.argv[1].endswith(".tex") else ROOT / "sample-manuscript-latest.tex").read_text(encoding="utf-8")
 FLAT = re.sub(r"\s+", " ", TEX)
 covered, failures, n_checks = [], [], 0
 
@@ -86,6 +86,61 @@ def boot(y, p, q=None, n=4000):
 def tpr_at(y, s, cap):
     fpr, tpr, _ = roc_curve(y, s, drop_intermediate=False)
     return tpr[fpr <= cap + 1e-12].max()
+
+
+def rebuff_section(y, qwen):
+    D = load("experiment_rebuff_comparison.json")
+    L, J, C = D["local_layers"], D["with_llm_qwen2.5_3b"], D["canary"]
+    # Judge rows recomputed from the saved replies.
+    pred, unusable = {}, 0
+    for x in rows("rebuff_llm_rebuff_prompt_qwen2.5-3b.csv"):
+        try:
+            pred[int(x["idx"])] = int(float(x["reply"]) > 0.90)
+        except ValueError:
+            pred[int(x["idx"])], unusable = 0, unusable + 1
+    k = np.array(sorted(pred))
+    rj, hj = np.array([pred[i] for i in k]), np.array([int(qwen[i]["stage4_pred"]) for i in k])
+    say(f"a random sample of {big(len(k))} ({y[k].sum()} malicious)")
+    say(f"we scored these {unusable} replies as benign")
+
+    def counts(m, n_pos, n_neg):
+        tp, fp = m["tp"], m["fp"]
+        return dict(p=tp / (tp + fp), r=tp / n_pos, f1=2 * tp / (tp + fp + n_pos), fpr=fp / n_neg)
+    P, N = int(y.sum()), int((1 - y).sum())
+    p2, n2 = int(y[k].sum()), int((1 - y[k]).sum())
+    true("judge rows match raw replies", [(score(y[k], v)["tp"], score(y[k], v)["fp"]) for v in (rj, hj)]
+         == [(J[n]["tp"], J[n]["fp"]) for n in ("rebuff_llm_only", "hive_judge_only")])
+    for label, m, a, b in (("Rebuff & Heuristics", L["rebuff_heuristics"], P, N), ("& Vector store", L["rebuff_vector_minilm"], P, N),
+                           ("& Both", L["rebuff_heuristics_or_vector"], P, N), ("HIVE & Stage 1", L["hive_stage1"], P, N),
+                           ("& Stages 1--3", L["hive_stages_1_3_same_memory"], P, N), ("Rebuff & Judge only", J["rebuff_llm_only"], p2, n2),
+                           ("& All input layers", J["rebuff_all_layers"], p2, n2), ("HIVE & Judge only", J["hive_judge_only"], p2, n2),
+                           ("& Gated pipeline", J["hive_gated"], p2, n2)):
+        c = counts(m, a, b)
+        say(f"{label} & {r(c['p'])} & {r(c['r'])} & {r(c['f1'])} [{m['f1_ci'][0]:.3f}, {m['f1_ci'][1]:.3f}] & {r(100 * c['fpr'], 2)}")
+    say(f"an F1 of {L['hive_stages_1_3_same_memory']['f1']:.3f} against {L['rebuff_heuristics_or_vector']['f1']:.3f}")
+    d = J["hive_gated_minus_rebuff_all_f1"]
+    say(f"HIVE reaches an F1 of {J['hive_gated']['f1']:.3f} and Rebuff {J['rebuff_all_layers']['f1']:.3f}; the difference of "
+        f"${d['delta_f1']}$ has a 95\\% CI of [${d['ci'][0]}$, ${d['ci'][1]}$]")
+    say(f"(recall {J['rebuff_all_layers']['recall']:.3f} against {J['hive_gated']['recall']:.3f}) and raises twice as many false alarms "
+        f"(FPR {100 * J['rebuff_all_layers']['fpr']:.2f}\\% against {100 * J['hive_gated']['fpr']:.2f}\\%)")
+    d = J["rebuff_all_minus_rebuff_llm_f1"]
+    say(f"by {d['delta_f1']} in F1 [{d['ci'][0]}, {d['ci'][1]}], with {J['rebuff_local_overrides_correct']} correct and "
+        f"{J['rebuff_local_overrides_wrong']} wrong overrides")
+    c = D["runtime_check"]
+    say(f"on {c['prompts']} prompts, {c['same_verdict_as_committed_ollama_run']} verdicts were the same")
+    g = C["detected"]
+    for tok in ("rebuff_8_hex", "hive_22_urlsafe"):
+        rc, hc = g[f"{tok}/rebuff_check"], g[f"{tok}/hive_check"]
+        true(f"canary matching, {tok}", all(rc[x] == 0 and hc[x] == 100 for x in ("base64", "reversed", "spaced", "html_entities")) and len(rc) == 17)
+    true("fragments and hex", g["rebuff_8_hex/rebuff_check"]["partial_8char"] == 100 and g["hive_22_urlsafe/hive_check"]["partial_8char"] == 0
+         and g["rebuff_8_hex/hive_check"]["hex_encoded"] == 0 and g["hive_22_urlsafe/hive_check"]["hex_encoded"] == 100)
+    true("no canary false alarms", all(v["alarms"] == 0 and v["texts"] == 7554 for v in C["benign"].values()))
+    v = C["saved_live_leaks_by_hive_match_type"]
+    say(f"Of the {sum(v.values())} leaks from the three small models, HIVE found {v['exact']} by its first check")
+    say(f"Only three needed the full set of decoders, and {v['missed']} were missed")
+    true("three decoder matches", v["obfuscated"] == 3)
+    ver = load("experiment_rebuff_verification.json")
+    true(f"fast heuristics equal the original {ver}", 60 in ver.values() and 0 in ver.values())
 
 
 def main():
@@ -322,6 +377,8 @@ def main():
     strat = (R / "experiment_benign_fp_stratified_summary.txt").read_text()
     true("420 texts, 10 tokens, no match", "Total samples: 420" in strat and "(0/4200)" in strat)
     say("A further 420 texts")
+
+    rebuff_section(y, rows("full_pipeline_per_sample_qwen2_5_3b.csv"))
 
     # ---- Self-tuner
     h = np.array(load("tuner_history.json")["threshold_history"])
