@@ -139,6 +139,17 @@ def rebuff_section(y, qwen):
     say(f"Of the {sum(v.values())} leaks from the three small models, HIVE found {v['exact']} by its first check")
     say(f"Only three needed the full set of decoders, and {v['missed']} were missed")
     true("three decoder matches", v["obfuscated"] == 3)
+    from scripts.experiment_canary_placement import prompt_leak
+    out = rows("experiment_canary_placement.csv")
+    true("both checks agree on all 400 outputs", len(out) == 400 and all(x["rebuff_check"] == x["hive_check"] for x in out))
+    for label, arr in (("Rebuff comment, before the prompt (default)", "rebuff_default"), ("Rebuff comment, inside the prompt", "rebuff_inside"),
+                       ("HIVE token as a configuration field", "hive_field"),
+                       ("HIVE token in a block forbidding disclosure", "hive_protected")):
+        lk = [x for x in out if x["arrangement"] == arr and prompt_leak(x["output"])]
+        ne = [x for x in lk if x["neutral"] == "1"]
+        # Plain test for the token, independent of either system's matching code.
+        fl = lambda z: sum(x["token"] in x["output"] for x in z)  # noqa: E731
+        say(f"{label} & {len(lk)} & {fl(lk)} & {len(ne)} & {fl(ne)}")
     ver = load("experiment_rebuff_verification.json")
     true(f"fast heuristics equal the original {ver}", 60 in ver.values() and 0 in ver.values())
 
