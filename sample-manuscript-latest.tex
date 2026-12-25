@@ -112,7 +112,7 @@ We also report negative results: a memory that does not transfer between data so
 
 \textbf{Prevention.} Alignment and red teaming reduce harmful outputs~\cite{b3,b4} but do not signal that an attack succeeded. Jatmo fine-tunes a model for one task~\cite{b8}. StruQ separates instructions from data with structured queries~\cite{struq}, SecAlign trains a preference for the legitimate instruction~\cite{secalign}, and spotlighting marks untrusted text so that the model can tell it apart~\cite{spotlighting}. Mantis turns injection against LLM-driven attackers~\cite{b7}. These methods change the model or the prompt, whereas HIVE only observes inputs and outputs, so they can be used together.
 
-\textbf{Input detectors.} Sentinel~\cite{sentinel}, ProtectAI's DeBERTa model~\cite{protectai}, and Prompt Guard~2~\cite{promptguard} are fine-tuned classifiers; we use all three as baselines. PromptShield argues that a deployable detector must work at very low false positive rates~\cite{promptshield}. BAGEL ensembles small fine-tuned classifiers~\cite{bagel}. ZEDD measures the embedding drift between a suspect prompt and a clean counterpart~\cite{zedd}, and PIShield applies a linear classifier to an internal activation of the model~\cite{pishield}. UniGuardian targets injection, backdoor, and adversarial attacks jointly~\cite{uniguardian}. Llama Guard~\cite{llamaguard}, STShield~\cite{stshield}, and AISA~\cite{aisa} address unsafe content or jailbreaks, which overlap with injection but are not the same problem.
+\textbf{Input detectors.} Sentinel~\cite{sentinel}, ProtectAI's DeBERTa model~\cite{protectai}, and Prompt Guard~2~\cite{promptguard} are fine-tuned classifiers; we use all three as baselines. PromptShield argues that a deployable detector must work at very low false positive rates~\cite{promptshield}. DMPI-PMHFE fuses features of a pre-trained language model with heuristic features~\cite{dmpi}; HIVE instead combines the decisions of rules and models. We did not run PromptShield or DMPI-PMHFE, so we make no claim about HIVE's performance relative to them. Hackett et al.\ show that character injection and adversarial machine learning can evade such detectors~\cite{hackett}. BAGEL ensembles small fine-tuned classifiers~\cite{bagel}. ZEDD measures the embedding drift between a suspect prompt and a clean counterpart~\cite{zedd}, and PIShield applies a linear classifier to an internal activation of the model~\cite{pishield}. UniGuardian targets injection, backdoor, and adversarial attacks jointly~\cite{uniguardian}. Llama Guard~\cite{llamaguard}, STShield~\cite{stshield}, and AISA~\cite{aisa} address unsafe content or jailbreaks, which overlap with injection but are not the same problem.
 
 \textbf{Agents and conversations.} DeepContext tracks intent over several turns with a recurrent network~\cite{deepcontext}. CausalArmor attributes privileged actions to input segments~\cite{causalarmor}, and IntentGuard analyzes which instructions a model intends to follow~\cite{intentguard}. AgentDojo~\cite{agentdojo}, Agent Security Bench~\cite{asb}, and LLMail-Inject~\cite{llmail} evaluate attacks on agents end to end. Tensor Trust~\cite{tensortrust} and JailbreakBench~\cite{jailbreakbench} provide attack collections. We have not evaluated HIVE on any of these benchmarks.
 
@@ -325,7 +325,7 @@ F1 weighs both error types equally. With gpt-4o-mini, the override raises recall
 The gate can reduce cost. Table~\ref{tab:sweep} varies $c_{\min}$. At 0.90, the pipeline skips 10.3\% of judge calls and loses 0.020 in F1. Only $c_{\min}=1.00$ keeps the judge's F1, and it skips just 1.2\% of the calls. On this data, local early exits are therefore not a free saving.
 
 \begin{table}[t]
-\caption{Gate threshold with the gpt-4o-mini judge.  Latency is the measured local time plus the measured judge time for prompts sent to the judge.}
+\caption{Gate threshold with the gpt-4o-mini judge. Latency is the measured local time plus the measured judge time for prompts sent to the judge.}
 \label{tab:sweep}
 \begin{tabular}{lrrrr}
 \toprule
@@ -471,12 +471,15 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
 
 \textbf{What should be deployed?} For input detection on data like ours, a dedicated classifier or a strong judge is better alone than behind our local rules. The local stages are useful where neither is available, or as an override for a small local judge. Honey tokens are inexpensive and rarely raise false alarms, and they provide evidence that input classifiers cannot: that hidden text has left the system. An application can use them together with any input detector.
 
+\textbf{Responding to an alert.} HIVE only raises alerts, and the application's response can itself leak information. A visible refusal after a token match tells the attacker that the attempt succeeded. PromptKeeper avoids this signal by regenerating the response with a dummy prompt~\cite{promptkeeper}, and the same response could follow a HIVE alert. In either case the leaked token should be replaced. We have not implemented or measured any response strategy.
+
 \textbf{Evasion.} An attacker who knows HIVE can ask for the prompt without the token, for a paraphrase, for the token in pieces, or for an encoding outside our list. The rules are public and can be avoided by rephrasing. An attacker who can trigger false alarms may also poison the attack memory, since Stage~1 detections are stored without review. The judge is itself an LLM and can be attacked (Section~\ref{sec:small}).
 
 \textbf{Limitations.}
 \begin{itemize}
   \item \emph{Data.} One source with synthetic injections dominates the data, some labels conflict, and we did not verify that the external classifiers had not seen it.
   \item \emph{No end-to-end agent evaluation.} We do not measure attack success rates, blocked tool calls, or data exfiltration. The data consists of isolated prompts, and indirect injection through documents or tools is not covered.
+  \item \emph{No systematic input perturbation.} Section~\ref{sec:token} tests obfuscated \emph{tokens}. For obfuscated \emph{attack prompts} we have only the few encoded examples in Section~\ref{sec:small}. We did not apply character injection or adversarial machine learning~\cite{hackett} to the prompts of Table~\ref{tab:data}.
   \item \emph{Gate threshold.} We did not tune $c_{\min}$ on separate data. Table~\ref{tab:sweep} shows the sensitivity, but any value chosen from it would be optimistic.
   \item \emph{Single runs.} Each judge was run once at temperature 0.1. We did not measure variation between runs.
   \item \emph{Truncation.} The judge sees only the first 2{,}000 characters. This affects 474 prompts, 223 of them malicious.
@@ -559,6 +562,10 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
 \bibitem{pleak} B. Hui, H. Yuan, N. Gong, P. Burlina, and Y. Cao. 2024. PLeak: Prompt Leaking Attacks against Large Language Model Applications. In \textit{ACM CCS 2024}. \url{https://doi.org/10.1145/3658644.3670370}
 
 \bibitem{promptguard} Meta. Llama Prompt Guard 2 86M (model card). \url{https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M}
+
+\bibitem{dmpi} Y. Ji, R. Li, and B. Mao. 2025. Detection Method for Prompt Injection by Integrating Pre-trained Model and Heuristic Feature Engineering. arXiv:2506.06384.
+
+\bibitem{hackett} W. Hackett, L. Birch, S. Trawicki, N. Suri, and P. Garraghan. 2025. Bypassing LLM Guardrails: An Empirical Analysis of Evasion Attacks against Prompt Injection and Jailbreak Detection Systems. In \textit{First Workshop on LLM Security (LLMSEC 2025)}. arXiv:2504.11168.
 
 \bibitem{promptkeeper} Z. Jiang, Z. Jin, and G. He. 2025. PromptKeeper: Safeguarding System Prompts for LLMs. In \textit{Findings of EMNLP 2025}, 2712--2728. arXiv:2412.13426.
 
