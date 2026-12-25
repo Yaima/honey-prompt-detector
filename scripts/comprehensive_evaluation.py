@@ -8,7 +8,7 @@ Evaluates:
 2. KeywordBaseline
 3. HeuristicBaseline
 
-On the full unified dataset (34,718 samples) with:
+On the full unified dataset (10,958 samples) with:
 - ROC/PR curves with AUC annotation
 - Per-source breakdown
 - Low-FPR operating points (1%, 5%, 10%)

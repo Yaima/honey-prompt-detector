@@ -1,6 +1,17 @@
 {
   "baselines": {
     "HIVE Full Pipeline (1+2+3+4)": {
+      "precision": 0.9315,
+      "recall": 0.8505,
+      "f1": 0.8891,
+      "accuracy": 0.9341,
+      "tp": 2895,
+      "tn": 7341,
+      "fp": 213,
+      "fn": 509,
+      "fpr": 0.0282
+    },
+    "HIVE Local Only (1+2+3)": {
       "precision": 0.8409,
       "recall": 0.3602,
       "f1": 0.5043,
@@ -12,29 +23,17 @@
       "fn": 2178,
       "fpr": 0.0307
     },
-    "HIVE Local Only (1+2+3)": {
-      "precision": 0.8359,
-      "recall": 0.2979,
-      "f1": 0.4392,
-      "accuracy": 0.7637,
-      "auc_roc": 0.6358,
-      "tp": 1014,
-      "tn": 7355,
-      "fp": 199,
-      "fn": 2390,
-      "fpr": 0.0263
-    },
     "HIVE Stage 4 Alone": {
-      "precision": 0.9927,
-      "recall": 0.8375,
-      "f1": 0.9085,
-      "accuracy": 0.9476,
-      "auc_roc": 0.2963,
-      "tp": 2851,
-      "tn": 7533,
-      "fp": 21,
-      "fn": 553,
-      "fpr": 0.0028
+      "precision": 0.9937,
+      "recall": 0.8378,
+      "f1": 0.9091,
+      "accuracy": 0.948,
+      "auc_roc": 0.9687,
+      "tp": 2852,
+      "tn": 7536,
+      "fp": 18,
+      "fn": 552,
+      "fpr": 0.0024
     },
     "Sentinel": {
       "precision": 0.9492,
@@ -63,6 +62,28 @@
   },
   "strategies": {
     "1. OR (HIVE-full | Sentinel)": {
+      "precision": 0.8967,
+      "recall": 0.9227,
+      "f1": 0.9095,
+      "accuracy": 0.943,
+      "tp": 3141,
+      "tn": 7192,
+      "fp": 362,
+      "fn": 263,
+      "fpr": 0.0479
+    },
+    "2. AND (HIVE-full & Sentinel)": {
+      "precision": 0.995,
+      "recall": 0.822,
+      "f1": 0.9003,
+      "accuracy": 0.9434,
+      "tp": 2798,
+      "tn": 7540,
+      "fp": 14,
+      "fn": 606,
+      "fpr": 0.0019
+    },
+    "3. HIVE-local | Sentinel (replace Stage4)": {
       "precision": 0.8881,
       "recall": 0.9069,
       "f1": 0.8974,
@@ -74,105 +95,45 @@
       "fn": 317,
       "fpr": 0.0515
     },
-    "2. AND (HIVE-full & Sentinel)": {
+    "4. HIVE-local & Sentinel (high-precision)": {
       "precision": 0.995,
       "recall": 0.3475,
       "f1": 0.5151,
       "accuracy": 0.7968,
-      "auc_roc": 0.6773,
       "tp": 1183,
       "tn": 7548,
       "fp": 6,
       "fn": 2221,
       "fpr": 0.0008
     },
-    "3. HIVE-local | Sentinel (replace Stage4)": {
-      "precision": 0.8952,
-      "recall": 0.8963,
-      "f1": 0.8958,
-      "accuracy": 0.9352,
-      "auc_roc": 0.9766,
-      "tp": 3051,
-      "tn": 7197,
-      "fp": 357,
-      "fn": 353,
-      "fpr": 0.0473
-    },
-    "4. HIVE-local & Sentinel (high-precision)": {
-      "precision": 0.9951,
-      "recall": 0.2958,
-      "f1": 0.4561,
-      "accuracy": 0.7808,
-      "tp": 1007,
-      "tn": 7549,
-      "fp": 5,
-      "fn": 2397,
-      "fpr": 0.0007
-    },
     "5. Majority vote (local + Sentinel + S4)": {
-      "precision": 0.995,
-      "recall": 0.8214,
-      "f1": 0.8999,
-      "accuracy": 0.9432,
-      "auc_roc": 0.9271,
-      "tp": 2796,
+      "precision": 0.9951,
+      "recall": 0.827,
+      "f1": 0.9033,
+      "accuracy": 0.945,
+      "auc_roc": 0.9889,
+      "tp": 2815,
       "tn": 7540,
       "fp": 14,
-      "fn": 608,
+      "fn": 589,
       "fpr": 0.0019
     },
-    "6. Sentinel | HIVE-local": {
-      "precision": 0.8952,
-      "recall": 0.8963,
-      "f1": 0.8958,
-      "accuracy": 0.9352,
-      "tp": 3051,
-      "tn": 7197,
-      "fp": 357,
-      "fn": 353,
-      "fpr": 0.0473
-    },
-    "7. Avg confidence, \u03c4=0.48": {
-      "precision": 0.9591,
-      "recall": 0.8678,
-      "f1": 0.9112,
-      "accuracy": 0.9474,
-      "auc_roc": 0.9785,
-      "tp": 2954,
-      "tn": 7428,
-      "fp": 126,
-      "fn": 450,
-      "fpr": 0.0167
-    },
-    "8. Weighted (0.6*Sentinel + 0.4*HIVE), \u03c4=0.39": {
-      "precision": 0.9513,
-      "recall": 0.8954,
-      "f1": 0.9225,
-      "accuracy": 0.9533,
-      "auc_roc": 0.9795,
-      "tp": 3048,
-      "tn": 7398,
-      "fp": 156,
-      "fn": 356,
-      "fpr": 0.0207
-    },
-    "9. Triple majority (Sentinel+ProtectAI+HIVE)": {
-      "precision": 0.9966,
-      "recall": 0.7676,
-      "f1": 0.8672,
-      "accuracy": 0.927,
-      "auc_roc": 0.9934,
-      "tp": 2613,
-      "tn": 7545,
-      "fp": 9,
-      "fn": 791,
-      "fpr": 0.0012
+    "6. Triple majority (Sentinel+ProtectAI+HIVE)": {
+      "precision": 0.9947,
+      "recall": 0.8754,
+      "f1": 0.9313,
+      "accuracy": 0.9598,
+      "tp": 2980,
+      "tn": 7538,
+      "fp": 16,
+      "fn": 424,
+      "fpr": 0.0021
     }
   },
   "disagreement": {
-    "both_correct": 8348,
-    "hive_only_correct": 200,
-    "sentinel_only_correct": 2087,
-    "both_wrong": 323
+    "both_correct": 9990,
+    "hive_only_correct": 246,
+    "sentinel_only_correct": 445,
+    "both_wrong": 277
   }
 }

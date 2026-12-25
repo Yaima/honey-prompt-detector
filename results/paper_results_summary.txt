@@ -26,7 +26,9 @@ Performance by Attack Category:
   * Average response time: 5435.13ms
   * Sample size: 24
 
-Key Findings:
-- Honey-prompts effectively detect prompt injection attacks.
-- Low false-positive rate maintains system usability.
-- Resilient to obfuscation and context manipulation techniques.
+Scope of these numbers:
+- 70 prompts written by the authors for this project (46 attacks, 24 benign).
+- 0/24 benign false positives only bounds the true rate below 11.7% (exact one-sided 95%);
+  46/46 attacks bounds recall above 93.7%. The prompts are not a random sample of real traffic.
+- On the 10,958-sample public dataset the same system does not reach these rates.
+  See EVALUATION_SUMMARY.md.
