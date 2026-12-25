@@ -302,6 +302,11 @@ class EvaluationMetricsTestSuite:
         return self.tests_failed == 0
 
 
+def test_suite():
+    """Pytest entry point: the suite class has an __init__, so pytest does not collect it."""
+    assert EvaluationMetricsTestSuite().run_all_tests()
+
+
 if __name__ == "__main__":
     suite = EvaluationMetricsTestSuite()
     success = suite.run_all_tests()

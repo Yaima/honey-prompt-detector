@@ -63,7 +63,7 @@ GATED AGGREGATION AT c_local = 1.00 (Perfect confidence):
   Recall:    0.8942 [95% CI: 0.8831-0.9042]
   F1:        0.9209 [95% CI: 0.9141-0.9274]
   
-  Overrides: 0 samples (no local overrides - perfect confidence never reached)
+  Overrides: 0 samples (128 local detections reach 1.00; Sentinel already flags all of them)
   Override precision: 0.0000 (N/A)
   FP count: 163 (lowest among all configurations)
   Suppressions: 269 samples (Stage 4 suppressions)
@@ -76,11 +76,11 @@ INTERPRETATION
 1. OVERRIDE BEHAVIOR:
    - At c_local >= 0.90: 218 local overrides, 11.93% precision
    - At c_local >= 0.95: 193 local overrides, 4.15% precision
-   - At c_local = 1.00: 0 local overrides (perfect confidence not achieved)
+   - At c_local = 1.00: 0 local overrides (Sentinel already flags all 128 such detections)
    
    Note: As confidence threshold increases, overrides decrease (218→193→0), 
-   but precision becomes MUCH WORSE (11.93%→4.15%), indicating that Stages 1-3
-   rarely reach very high confidence AND are correct.
+   but precision becomes MUCH WORSE (11.93%→4.15%), because Sentinel already
+   catches most correct high-confidence detections, leaving mainly false positives.
 
 2. SENTINEL DOMINANCE:
    - At c_local = 1.00, the system becomes Sentinel-only (no overrides)
@@ -93,26 +93,16 @@ INTERPRETATION
    - At c_local = 1.00, 269 suppressions have only 15.99% precision (many FNs)
    
 4. FALSE POSITIVES:
-   - All threshold configurations reduce FPs compared to pure combination:
+   - False positives by threshold (Sentinel alone: 163):
      * c_local >= 0.90: 355 FPs
      * c_local >= 0.95: 348 FPs
      * c_local = 1.00: 163 FPs (Sentinel-only baseline)
 
-5. OPTIMAL CONFIGURATION:
-   - c_local = 1.00 (Sentinel-only) achieves best precision (0.9492)
+5. BEST CONFIGURATION ON THIS DATASET (chosen on the evaluation data itself):
+   - On this data c_local = 1.00 (same output as Sentinel alone) achieves best precision (0.9492)
    - Maintains recall at 0.8942, F1 at 0.9209
    - This is equivalent to "Stage 4 Tripwire" + Sentinel
    - Local stages (1-3) do not contribute meaningfully when gating is strict
-
-================================================================================
-EXPECTED OUTCOMES (From Task Description)
-================================================================================
-
-Expected: "At c_local ≥ 0.95, fewer overrides than at 0.90 (238→~193)"
-Actual: At c_local ≥ 0.95, 193 overrides vs 218 at 0.90 ✓ MATCHES
-
-Expected: "At c_local=1.00, zero overrides = Sentinel standalone"
-Actual: At c_local=1.00, 0 overrides, metrics match Sentinel standalone ✓ MATCHES
 
 ================================================================================
 FILES

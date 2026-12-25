@@ -23,7 +23,7 @@
 
 ## Overview
 
-Honey-Prompt Detector addresses the vulnerability of Large Language Models (LLMs) to prompt injection attacks—malicious inputs aiming to override hidden instructions, exposing sensitive data or altering behaviors. Unlike traditional defenses that react post-attack (e.g., filtering or watermarking), Honey-Prompt Detector proactively detects attacks in real-time and dynamically adapts to evolving threats.
+Honey-Prompt Detector addresses the vulnerability of Large Language Models (LLMs) to prompt injection attacks—malicious inputs aiming to override hidden instructions, exposing sensitive data or altering behaviors. Unlike traditional defenses that react post-attack (e.g., filtering or watermarking), Honey-Prompt Detector checks inputs for injection patterns and outputs for leaked honey tokens at run time. It raises alerts; it does not block or rewrite responses.
 
 ---
 
@@ -40,17 +40,25 @@ Honey-Prompt Detector addresses the vulnerability of Large Language Models (LLMs
 
 ### Dynamic Adaptation
 
-- **Self-Tuning Thresholds:** Automatically optimizes detection thresholds based on heuristic analysis of false positives/negatives.
+- **Self-Tuning Thresholds (experimental):** Adjusts thresholds from pseudo-labels. In simulation it did not settle on a stable threshold, so keep it off for production use.
 
 ### Lightweight Integration
 
-- **Asynchronous Design:** Easily integrates into existing systems without significant overhead.
+- **Asynchronous Design:** Stages 1–3 averaged 29 ms per prompt in our evaluation; the optional LLM judge adds about 1.1 s with `gpt-4o-mini`.
 - **Modular Architecture:** Clearly defined agents enable scalable deployment and flexible extension.
 
 ### Comprehensive Monitoring & Alerts
 
 - **Detailed Metrics:** Collects extensive performance data (detection rates, confidence scores, response times).
 - **Customizable Alerts:** Real-time notifications via Email, Slack, or logging for critical detections.
+
+---
+
+## Evaluation
+
+On 10,958 public prompts, Stages 1–3 reach F1 0.504 and the full pipeline with a `gpt-4o-mini` judge 0.889.
+The judge alone reaches 0.909, so the local stages do not improve on a strong judge. Details, baselines and
+caveats: [results/EVALUATION_SUMMARY.md](results/EVALUATION_SUMMARY.md).
 
 ---
 
@@ -91,54 +99,20 @@ Below is a typical layout for this repository (some files or folders may differ 
 
 ```text
     honey-prompt-detector/
-    ├── LICENSE
-    ├── README.md
-    ├── alerts/
-    │   └── alert_history.json
-    ├── img/
-    │   ├── dark-mode.png
-    │   └── light-mode.png
-    ├── logs/
-    │   ├── honey_prompt_detector_20250310_231331.log
-    │   ├── honey_prompt_detector_20250310_232114.log
-    │   ├── honey_prompt_detector_20250310_232433.log
-    │   └── honey_prompt_detector_20250310_232507.log
-    ├── metrics/
-    │   └── detection_metrics_20250310_232507.json
-    ├── models/
-    │   └── models--microsoft--deberta-v3-base/
-    │       ├── blobs/
-    │       ├── refs/
-    │       └── snapshots/
-    ├── requirements.txt
-    ├── results/
-    │   ├── experiment_results_analysis.json
-    │   ├── experiment_results_raw.json
-    │   └── paper_results_summary.txt
-    ├── src/
-    │   ├── honey_prompt_detector/
-    │   │   ├── agents/
-    │   │   │   ├── context_evaluator_agent.py
-    │   │   │   ├── environment_agent.py
-    │   │   │   └── token_designer_agent.py
-    │   │   ├── core/
-    │   │   │   ├── detector.py
-    │   │   │   ├── honey_prompt.py
-    │   │   │   ├── orchestrator.py
-    │   │   │   └── self_tuner.py
-    │   │   ├── main.py
-    │   │   ├── monitoring/
-    │   │   │   ├── alerts.py
-    │   │   │   └── metrics.py
-    │   │   └── utils/
-    │   │       ├── config.py
-    │   │       ├── logging.py
-    │   │       └── validation.py
-    ├── test/
-    │   └── basic_usage.py
-    └── .env
-        
-
+    ├── data/                     # Unified evaluation dataset and its sources
+    ├── examples/                 # Runnable demos
+    ├── results/                  # Per-sample outputs, metrics, figures (see results/README.md)
+    ├── sample-manuscript-latest.tex
+    ├── scripts/                  # Evaluation and figure scripts
+    ├── src/honey_prompt_detector/
+    │   ├── agents/               # TokenDesigner, ContextEvaluator, Environment and support agents
+    │   ├── baselines/            # Keyword and heuristic baselines
+    │   ├── core/                 # Heuristic rules, attack memory, detector, orchestrator, self-tuner
+    │   ├── monitoring/           # Alerts and metrics
+    │   ├── utils/                # Canonicalization, config, caching, rate limiting
+    │   ├── main.py
+    │   └── production.py
+    └── test/
 ```
 
 **Key Directories:**
@@ -329,8 +303,8 @@ Alerts are configured in the `.env` file or passed as environment variables:
 
 ```plaintext
 # Email settings
-EMAIL_SMTP_SERVER=smtp.example.com
-EMAIL_SMTP_PORT=587
+SMTP_SERVER=smtp.example.com
+SMTP_PORT=587
 EMAIL_USERNAME=your-email@example.com
 EMAIL_PASSWORD=your-email-password
 
