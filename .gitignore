@@ -66,4 +66,4 @@ tasks/
 logs/
 
 # Claude
-.claude/
+.claude/scripts/third_party/_rebuff_cache/

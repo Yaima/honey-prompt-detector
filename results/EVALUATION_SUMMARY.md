@@ -13,7 +13,7 @@ sampling error on this dataset, not transfer to other data.
 | Stage 1 (heuristics) | 0.836 | 0.298 | 0.439 [0.421, 0.458] | 2.63% | 0.636 |
 | Stages 1-3 | 0.841 | 0.360 | 0.504 [0.487, 0.522] | 3.07% | 0.665 |
 | gpt-4o-mini judge alone | 0.994 | 0.838 | 0.909 [0.902, 0.917] | 0.24% | 0.969 |
-| Gated pipeline, gpt-4o-mini | 0.931 | 0.851 | 0.889 [0.881, 0.897] | 2.82% | n/a |
+| Gated pipeline, gpt-4o-mini | 0.931 | 0.850 | 0.889 [0.881, 0.897] | 2.82% | n/a |
 | Sentinel alone | 0.949 | 0.894 | 0.921 [0.915, 0.928] | 2.16% | 0.979 |
 | ProtectAI DeBERTa v2 alone | 0.994 | 0.797 | 0.885 [0.876, 0.894] | 0.23% | 0.967 |
 | Prompt Guard 2 86M alone | 0.989 | 0.514 | 0.676 [0.662, 0.690] | 0.25% | 0.965 |
