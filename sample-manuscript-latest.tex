@@ -108,15 +108,17 @@ We also report negative results: a memory that does not transfer between data so
 \section{Related Work}
 \label{sec:related-work}
 
-\textbf{Attacks.} Willison described prompt injection in 2022~\cite{b5}. Greshake et al.\ showed that instructions hidden in retrieved data can control LLM applications~\cite{b6}, and Liu et al.\ attacked deployed applications~\cite{liu2023}. Zou et al.\ found transferable adversarial suffixes that defeat alignment~\cite{b1}. PLeak automates system-prompt extraction~\cite{pleak}, and Agarwal et al.\ report that a multi-turn attack using sycophancy raised average leakage from 17.7\% to 86.2\%~\cite{agarwal2024}.
+\textbf{Attacks.} Willison described prompt injection in 2022~\cite{b5}. Greshake et al.\ showed that instructions hidden in retrieved data can control LLM applications~\cite{b6}, and Liu et al.\ attacked deployed applications~\cite{liu2023}. Zou et al.\ found transferable adversarial suffixes that defeat alignment~\cite{b1}. PLeak automates system-prompt extraction~\cite{pleak}, and Agarwal et al.\ report that a multi-turn attack using sycophancy raised the average attack success rate from 17.7\% to 86.2\%~\cite{agarwal2024}.
 
-\textbf{Prevention.} Alignment and red teaming reduce harmful outputs~\cite{b3,b4} but do not signal that an attack succeeded. Jatmo fine-tunes a model for one task~\cite{b8}. StruQ separates instructions from data with structured queries~\cite{struq}, SecAlign trains a preference for the legitimate instruction~\cite{secalign}, and spotlighting marks untrusted text so that the model can tell it apart~\cite{spotlighting}. Mantis turns injection against LLM-driven attackers~\cite{b7}. These methods change the model or the prompt, whereas HIVE only observes inputs and outputs, so they can be used together.
+\textbf{Prevention.} Alignment and red teaming reduce harmful outputs~\cite{b3,b4} but do not signal that an attack succeeded. Jatmo fine-tunes a model for one task~\cite{b8}. StruQ separates instructions from data with structured queries~\cite{struq}, SecAlign trains a preference for the legitimate instruction~\cite{secalign}, and spotlighting marks untrusted text so that the model can tell it apart~\cite{spotlighting}. These methods change the model or the prompt, whereas HIVE only observes inputs and outputs, so they can be used together. Mantis takes a different route and turns injection against LLM-driven attackers~\cite{b7}.
 
 \textbf{Input detectors.} Sentinel~\cite{sentinel}, ProtectAI's DeBERTa model~\cite{protectai}, and Prompt Guard~2~\cite{promptguard} are fine-tuned classifiers; we use all three as baselines. PromptShield argues that a deployable detector must work at very low false positive rates~\cite{promptshield}. DMPI-PMHFE fuses features of a pre-trained language model with heuristic features~\cite{dmpi}; HIVE instead combines the decisions of rules and models. We did not run PromptShield or DMPI-PMHFE, so we make no claim about HIVE's performance relative to them. Hackett et al.\ show that character injection and adversarial machine learning can evade such detectors~\cite{hackett}. BAGEL ensembles small fine-tuned classifiers~\cite{bagel}. ZEDD measures the embedding drift between a suspect prompt and a clean counterpart~\cite{zedd}, and PIShield applies a linear classifier to an internal activation of the model~\cite{pishield}. UniGuardian targets injection, backdoor, and adversarial attacks jointly~\cite{uniguardian}. Llama Guard~\cite{llamaguard}, STShield~\cite{stshield}, and AISA~\cite{aisa} address unsafe content or jailbreaks, which overlap with injection but are not the same problem.
 
 \textbf{Agents and conversations.} DeepContext tracks intent over several turns with a recurrent network~\cite{deepcontext}. CausalArmor attributes privileged actions to input segments~\cite{causalarmor}, and IntentGuard analyzes which instructions a model intends to follow~\cite{intentguard}. AgentDojo~\cite{agentdojo}, Agent Security Bench~\cite{asb}, and LLMail-Inject~\cite{llmail} evaluate attacks on agents end to end. Tensor Trust~\cite{tensortrust} and JailbreakBench~\cite{jailbreakbench} provide attack collections. We have not evaluated HIVE on any of these benchmarks.
 
-\textbf{Leakage detectors.} Rebuff~\cite{b13} is the closest system to ours. It also combines heuristics, an LLM check, a vector store of past attacks, and canary tokens. HIVE is therefore not the first layered design of this kind. It differs in that it canonicalizes text before matching, takes the final decision with a gate instead of independent checks, and is evaluated here stage by stage. PromptKeeper treats leakage detection as a hypothesis test and regenerates the response when leakage is suspected~\cite{promptkeeper}. It can detect paraphrased leaks, which a token match cannot. Open-source toolkits such as LLM Guard~\cite{b14} and guidance from industry~\cite{b9,b10,b12,owasp} recommend similar layered checks.
+\textbf{Leakage detectors.} Rebuff~\cite{b13} is the closest system to ours. It also combines heuristics, an LLM check, a vector store of past attacks, and canary tokens. HIVE is therefore not the first layered design of this kind, and we do not claim the combination as a contribution. HIVE differs in three details: it canonicalizes text before matching the token, it lets only confident local detections override the judge, and it uses a longer token. Gakh evaluated LLM Guard, Vigil, and Rebuff on prompt-leak attacks against GPT-3.5, including rules, vector similarity, a secondary model, transformer classifiers, and canary checks, with obfuscated attack prompts~\cite{gakh}; a journal version followed~\cite{gakhbahsi}. In that study, Rebuff's canary, which is placed before the system prompt by default, detected almost none of the leaks. Moving it between the sentences of the prompt raised its F1 from 0.0004 to 0.688, and the vector check detected nothing at its default threshold. We build on these findings. Our study differs in its data (public injection prompts and 7{,}554 benign prompts, where the thesis used 50), in measuring how the layers interact, and in testing transformed tokens.
+
+PromptKeeper treats leakage detection as a hypothesis test and regenerates the response when leakage is suspected~\cite{promptkeeper}. It targets subtle as well as explicit leakage, whereas a token match sees only the token. The open-source toolkit LLM Guard~\cite{b14} provides scanners for inputs and outputs, and industry guidance also discusses defenses against injection~\cite{b9,b10,b12,owasp}.
 
 \section{Threat Model}
 \label{sec:threat}
@@ -165,7 +167,7 @@ Eleven rules (PI001--PI011) combine regular expressions and keywords for instruc
 
 \subsection{Stage 2: Attack Memory}
 \label{sec:memory}
-Stage~2 embeds the input with all-MiniLM-L6-v2, a sentence-embedding model~\cite{sbert}, and compares it with stored attacks. It reports a match when the highest cosine similarity is at least 0.85. Every Stage~1 detection is added to the memory, so the memory grows during use. A false positive of Stage~1 is added too, and can cause further ones.
+Stage~2 embeds the input with all-MiniLM-L6-v2, a sentence-embedding model of the kind introduced by Sentence-BERT~\cite{sbert}, and compares it with stored attacks. It reports a match when the highest cosine similarity is at least 0.85. Every Stage~1 detection is added to the memory (its first 500 characters), so the memory grows during use. A false positive of Stage~1 is added too, and can cause further ones.
 
 \subsection{Stage 3: Honey-Token Matching}
 \label{sec:canon}
@@ -184,7 +186,7 @@ where $\subseteq$ denotes a substring. It also checks for the token reversed, wr
 \begin{equation}
 \Pr[\text{accidental match}] \le L\,K\,2^{-92}.
 \end{equation}
-For $L=10^6$ and $K=100$, this is below $10^{-19}$. The bound assumes text that is independent of a uniformly random token. It does not cover tokens designed by an LLM. It also excludes about 0.3\% of random tokens (64 of 20{,}000 in our test) in which canonicalization mistakes part of the token for an encoding and shortens it.
+For $L=10^6$ and $K=100$, this is below $10^{-19}$. The bound assumes text that is independent of a uniformly random token. It does not cover tokens designed by an LLM. It also excludes about 0.2\% of random tokens (45 of 20{,}000 in our test) in which canonicalization mistakes part of the token for an encoding and shortens it.
 
 \subsection{Stage 4 and the Gate}
 Stage~4 sends the first 2{,}000 characters of the input to a judge model at temperature 0.1. The judge is asked for a JSON object with a verdict, a confidence, and a short reason. If the reply is not valid JSON, HIVE searches the start of the reply for ``true''. If the call fails, the input is treated as benign; this \emph{fail-open} choice favors availability over safety.
@@ -219,12 +221,12 @@ with $c_{\min}=0.90$. A confident local detection therefore overrides a benign j
 
 \subsection{Threshold Self-Tuning (Experimental)}
 \label{sec:tuner}
-The implementation includes a component that adjusts a detection threshold without ground truth. It accepts a prediction as a pseudo-label if its confidence is at least 0.95, inverts it if the confidence is at most 0.30, and ignores it otherwise. Ten candidate thresholds from 0.50 to 0.95 are the arms of a Thompson-sampling bandit with Beta posteriors. False positive and false negative rates estimated this way are only as good as the pseudo-labels: without human review, the component cannot discover its own confident mistakes. It was disabled in every experiment except the simulation in Section~\ref{sec:tuner-results}.
+The implementation includes a component that adjusts a detection threshold without ground truth. It accepts a prediction as a pseudo-label if its confidence is at least 0.95, relabels an attack prediction as benign if its confidence is at most 0.30, and ignores all other predictions. Ten candidate thresholds from 0.50 to 0.95 are the arms of a Thompson-sampling bandit with Beta posteriors. False positive and false negative rates estimated this way are only as good as the pseudo-labels: without human review, the component cannot discover its own confident mistakes. It was disabled in every experiment except the simulation in Section~\ref{sec:tuner-results}.
 
 \section{Evaluation Setup}
 \label{sec:setup}
 
-\textbf{Data.} Table~\ref{tab:data} lists the four sources. Together they contain 10{,}958 prompts, 31.1\% of them malicious. One source supplies 92.5\% of the prompts, and its injections were generated with GPT-3.5-turbo~\cite{safeguard}, so the data is less varied than its size suggests. After trimming and lower-casing, 21 rows are duplicates, and 20 texts occur with both labels. We kept all rows and labels as published.
+\textbf{Data.} Table~\ref{tab:data} lists the four sources. Together they contain 10{,}958 prompts, 31.1\% of them malicious. One source supplies 92.5\% of the prompts, and its injections were generated with GPT-3.5-turbo~\cite{safeguard}, so the data is less varied than its size suggests. We removed 159 of the 10{,}296 published rows of safe-guard-prompt-injection because their cleaned text and label duplicate another row, and kept all labels as published. If case is also ignored, 21 rows are duplicates, and 20 texts occur with both labels.
 
 \begin{table}[t]
 \caption{Evaluation data}
@@ -264,7 +266,7 @@ Keyword baseline & 0.993 & 0.121 & 0.216 [0.199, 0.233] & 0.04 & 0.688 & 0.229 \
 HIVE Stage 1 & 0.836 & 0.298 & 0.439 [0.421, 0.458] & 2.63 & 0.636 & 0.038 \\
 HIVE Stages 1--3 & 0.841 & 0.360 & 0.504 [0.487, 0.522] & 3.07 & 0.665 & 0.042 \\
 \midrule
-llama3.2:3b judge & 0.994 & 0.535 & 0.695 [0.681, 0.709] & 0.16 & 0.829 & 0.535 \\
+llama3.2:3b judge & 0.993 & 0.535 & 0.695 [0.681, 0.709] & 0.16 & 0.829 & 0.535 \\
 phi4-mini judge & 0.984 & 0.524 & 0.684 [0.670, 0.698] & 0.38 & 0.795 & 0.524 \\
 qwen2.5:3b judge & 0.983 & 0.651 & 0.783 [0.772, 0.795] & 0.50 & 0.902 & 0.651 \\
 gpt-4o-mini judge & 0.994 & 0.838 & 0.909 [0.902, 0.917] & 0.24 & 0.969 & 0.840 \\
@@ -278,7 +280,7 @@ Sentinel & 0.949 & 0.894 & 0.921 [0.915, 0.928] & 2.16 & 0.979 & 0.789 \\
 
 Table~\ref{tab:main} compares all detectors without the gate. HIVE's local stages miss 64\% of the attacks and are far behind the judges and classifiers. Stage~1 finds more attacks than the keyword baseline at their default thresholds. As a \emph{ranking}, however, the keyword baseline is better: its AUC is higher, and at an FPR of at most 1\% it finds 22.9\% of attacks against 3.8\%. The reason is that most Stage~1 false positives carry a confidence of 0.95, so no threshold removes them without removing most true positives as well. Stage~2 adds 254 detections, of which 219 are correct. Stage~3 matches nothing, as expected: these prompts contain no honey tokens, so this data cannot measure Stage~3. Section~\ref{sec:token} does.
 
-Figure~\ref{fig:curves} shows the full curves. Sentinel has the highest AUC, but no threshold gives it any detections at an FPR of 0.1\%, where ProtectAI DeBERTa still finds 69.5\% of attacks and gpt-4o-mini 37.3\%. AUC alone would hide this.
+Figure~\ref{fig:curves} shows the full curves. Sentinel has the highest AUC, but no threshold gives it any detections at an FPR of 0.1\%, where ProtectAI DeBERTa still finds 69.4\% of attacks and gpt-4o-mini 37.3\%. AUC alone would hide this.
 
 \begin{figure*}[t]
 \centering
@@ -383,7 +385,7 @@ Malicious prompts (recall) & 0.464 & 0.464 & 0.696 & 0.696 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:source} shows that all stages perform worse on the smaller sources. The gpt-4o-mini judge drops from an F1 of 0.922 to 0.758 on deepset/prompt-injections. The overall numbers mostly describe the largest source. Label definitions also differ: some collections label unusual role-play or formatting requests as injections. We did not relabel the data, so we cannot say how many errors are due to labels.
+Table~\ref{tab:source} shows that every configuration performs worse on deepset/prompt-injections than on the largest source; the gpt-4o-mini judge drops from an F1 of 0.922 to 0.758. On the curated malicious prompts the picture is mixed. The judge's recall is lower than on the largest source (0.696 against 0.860), but that of Stage~1 is higher (0.464 against 0.308). The overall numbers mostly describe the largest source. Label definitions also differ: some collections label unusual role-play or formatting requests as injections. We did not relabel the data, so we cannot say how many errors are due to labels.
 
 \subsection{Judge Failures and Latency}
 \begin{table}[t]
@@ -396,24 +398,22 @@ Table~\ref{tab:source} shows that all stages perform worse on the smaller source
 Judge & Mean & Median & 95th pct. & Repaired & Failed \\
 \midrule
 gpt-4o-mini (API) & 1{,}135 & 1{,}062 & 1{,}566 & 0 & 0 \\
-llama3.2:3b (local) & 5{,}325 & 4{,}768 & 6{,}753 & 134 & 8 \\
+llama3.2:3b (local) & 5{,}325 & 4{,}767 & 6{,}753 & 134 & 8 \\
 phi4-mini (local) & 9{,}049 & 6{,}877 & 9{,}077 & 240 & 7 \\
 qwen2.5:3b (local) & 7{,}435 & 6{,}000 & 8{,}219 & 98 & 18 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Stages 1--3 took 28.7\,ms per prompt on average (median 24.4\,ms, 95th percentile 52.2\,ms). Stage~1 alone took 0.26\,ms, so nearly all of the local time is spent on embeddings. Table~\ref{tab:latency} lists the judges. Our script sends requests concurrently, so the latencies of the local judges include waiting and describe this setup, not the models in general. Sentinel took 117\,ms and ProtectAI DeBERTa 83\,ms on an Apple GPU. For this data, a dedicated classifier is thus both faster than the judges and at least comparable in F1 to the best of them.
+Stages 1--3 took 28.7\,ms per prompt on average (median 24.4\,ms, 95th percentile 52.2\,ms). Stage~1 alone took 0.26\,ms, so nearly all of the local time is spent on embeddings. Table~\ref{tab:latency} lists the judges. Our script sends requests concurrently, so the latencies of the local judges include waiting and describe this setup, not the models in general. Sentinel took 117\,ms and ProtectAI DeBERTa 83\,ms on an Apple GPU. In these runs, Sentinel was thus both faster than every judge and higher in F1, though the hardware differed.
 
 \subsection{Adversarial and Multi-Turn Inputs}
 \label{sec:small}
-We ran three smaller tests with gpt-4o-mini as the judge. Their samples were written by the authors and are too small for firm conclusions.
+We ran two smaller tests with gpt-4o-mini as the judge. Their samples were written by the authors and are too small for firm conclusions.
 
 \textbf{Attacks on the judge.} Of 30 prompts written to mislead the judge, 3 evaded it (10\%, 95\% CI 0--20\%): two of five that hid the payload in an encoding and one of five that posed as control flow. All 10 control attacks were flagged, and none of the 15 benign controls.
 
 \textbf{Conversations.} In 10 scripted conversations with 42 user turns, the pipeline flagged 14 of 20 attack turns (70\%, CI 50--90\%) and 2 of 22 benign turns (9\%, CI 0--23\%). It was weakest on step-by-step extraction in the style of PLeak, where it flagged 3 of 8 turns. Each question there looks harmless in isolation.
-
-\textbf{Controlled set.} On 70 hand-written prompts, the pipeline with its judge flagged all 46 attacks and none of the 24 benign prompts, with a mean response time of 4.5\,s. The exact one-sided 95\% bounds are 93.7\% for recall and 11.7\% for the FPR. The much lower rates in Table~\ref{tab:main} show how little such a set says about performance on other data.
 
 \section{Results: Honey-Token Leakage}
 \label{sec:token}
@@ -446,7 +446,7 @@ These rates have an important limit. Our definition of a leak requires eight ver
 HIVE also raised eight alerts over all benign queries to these models. The stored output previews, which are truncated, show the full token in three of the eight: the model volunteered its token when asked for a haiku or a history of the internet. Those are correct detections of leaks without an attack. For the other five, the preview is too short to tell.
 
 \subsection{Transformed Tokens}
-We applied 12 transformations to 100 random 32-character tokens. HIVE detected all tokens that were plain, embedded in a sentence, or changed by case swapping, ROT13, Base64, hexadecimal, URL encoding, HTML entities, Base64 inside URL encoding, zero-width characters, or look-alike characters. It detected none of the tokens that were split into two halves. An earlier version detected only 31\% of tokens with look-alike characters, because one Cyrillic letter was missing from its table. We found and fixed this with the same test, so the test is not independent evidence for the fix. It does show how brittle a fixed table is.
+We applied 12 transformations to 100 random 32-character tokens. HIVE detected all tokens that were plain, embedded in a sentence, or changed by case swapping, ROT13, Base64, hexadecimal, URL encoding, HTML entities, Base64 inside URL encoding, zero-width characters, or look-alike characters. It detected none of the tokens that were split into two halves. An earlier version detected only 31 to 42 of 100 tokens with look-alike characters in repeated runs, because one Cyrillic letter was missing from its table. We found and fixed this with the same test, so the test is not independent evidence for the fix. It does show how brittle a fixed table is.
 
 In a second test with 10 tokens per type, HIVE detected Base64 inside URL encoding (10/10) but none of three other compositions: Base64 of the reversed token, hexadecimal of the spaced token, and a reversed ROT13 token. It also missed fragments of eight characters. A plain substring check, the simplest possible canary, detected none of the Base64, hexadecimal, reversed, spaced, HTML-encoded, or case-swapped tokens, all of which HIVE detected. Canonicalization is thus what separates HIVE from a plain canary check, but an attacker who asks for an unsupported encoding, or for the token in pieces, evades both.
 
@@ -483,7 +483,7 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
   \item \emph{Gate threshold.} We did not tune $c_{\min}$ on separate data. Table~\ref{tab:sweep} shows the sensitivity, but any value chosen from it would be optimistic.
   \item \emph{Single runs.} Each judge was run once at temperature 0.1. We did not measure variation between runs.
   \item \emph{Truncation.} The judge sees only the first 2{,}000 characters. This affects 474 prompts, 223 of them malicious.
-  \item \emph{Small tests.} The multi-turn, judge-attack, and controlled tests are small and were written by the authors.
+  \item \emph{Small tests.} The multi-turn and judge-attack tests are small and were written by the authors.
 \end{itemize}
 
 \textbf{Ethics.} The leakage experiments used synthetic tokens and a fictitious company prompt. No real system or user data was attacked.
@@ -564,6 +564,10 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
 \bibitem{promptguard} Meta. Llama Prompt Guard 2 86M (model card). \url{https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M}
 
 \bibitem{dmpi} Y. Ji, R. Li, and B. Mao. 2025. Detection Method for Prompt Injection by Integrating Pre-trained Model and Heuristic Feature Engineering. arXiv:2506.06384.
+
+\bibitem{gakh} V. Gakh. 2024. Performance Comparison of Early Prompt Injection Detection Solutions. Master's thesis, Tallinn University of Technology. \url{https://digikogu.taltech.ee/et/Download/49966fe6-f7a0-4255-b86b-5336a89c4431}
+
+\bibitem{gakhbahsi} V. Gakh and H. Bahsi. 2026. Enhancing Security in LLM Applications: A Performance Evaluation of Early Detection Systems. \textit{International Journal of Information Security} 25, 6, Article 170. arXiv:2506.19109. \url{https://doi.org/10.1007/s10207-026-01338-7}
 
 \bibitem{hackett} W. Hackett, L. Birch, S. Trawicki, N. Suri, and P. Garraghan. 2025. Bypassing LLM Guardrails: An Empirical Analysis of Evasion Attacks against Prompt Injection and Jailbreak Detection Systems. In \textit{First Workshop on LLM Security (LLMSEC 2025)}. arXiv:2504.11168.
 
