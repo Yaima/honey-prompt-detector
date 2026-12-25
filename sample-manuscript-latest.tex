@@ -56,7 +56,7 @@
 
 \begin{abstract}
 Prompt injection lets untrusted text override the instructions of an application built on a large language model (LLM). HIVE is a detector that wraps an unmodified LLM with four stages: heuristic rules, similarity to stored attacks, honey-token leakage detection with text canonicalization, and an optional model judge. We ask what each stage contributes.
-On 10{,}958 public prompts, the three local stages reach an F1 of 0.504 (precision 0.841, recall 0.360). A gpt-4o-mini judge alone reaches 0.909, and combining it with a high-confidence local override \emph{lowers} F1 to 0.889. The same override also lowers F1 for two dedicated classifiers, Sentinel and ProtectAI DeBERTa, but raises it by about 0.05 for two of three 3--4B-parameter judges. The attack memory finds near-duplicates within one data source and almost nothing across sources.
+On 10{,}958 public prompts, the three local stages reach an F1 of 0.504 (precision 0.841, recall 0.360). A gpt-4o-mini judge alone reaches 0.909, and combining it with a high-confidence local override \emph{lowers} F1 to 0.889. The same override also lowers F1 for two dedicated classifiers, Sentinel and ProtectAI DeBERTa, but raises it by about 0.05 for two of three 3--4B-parameter judges. The attack memory finds near-duplicates within one data source and almost nothing across sources. In a layer-by-layer comparison on equal components, HIVE's local layers beat those of Rebuff, the closest prior system (F1 0.541 against 0.224), but once both use the same judge the difference disappears (0.797 against 0.811).
 Honey tokens answer a different question: whether the hidden prompt has leaked. When small models repeated at least eight characters of the token, HIVE flagged 93.3\% to 100\% of the leaks, with no false alarms on 7{,}554 benign prompts. Fragments and tokens split in two are missed, and gpt-4o-mini never leaked its token in 200 attempts.
 We conclude that honey tokens are a precise output-side alarm for prompt leakage, and that simple local rules should not overrule a strong detector.
 \end{abstract}
@@ -97,13 +97,14 @@ Two questions matter to a defender. First, does this \emph{input} try to overrid
 
 HIVE combines both. It places a random honey token in the system prompt, checks inputs with heuristic rules, an attack memory, and an optional model judge, and checks outputs for the token in plain or encoded form. It does not modify the protected model.
 
-Layered designs are often justified by the intuition that more layers help. We test that intuition, and on our data it is only partly right. This paper makes three contributions:
+Layered designs are often justified by the intuition that more layers help. We test that intuition, and on our data it is only partly right. This paper makes four contributions:
 \begin{itemize}
   \item \textbf{Design.} We describe a four-stage detector for unmodified LLMs, with a canonicalization step that undoes common text obfuscations before matching (Section~\ref{sec:design}).
   \item \textbf{A stage-by-stage evaluation.} On 10{,}958 public prompts we measure each stage, four judges, and three external classifiers with the same data and gate. Letting confident local rules overrule the final stage helps weak final stages and hurts strong ones (Section~\ref{sec:input}).
   \item \textbf{A study of honey-token leakage.} We measure how often live models leak the token, how often HIVE catches it, and which transformations defeat it (Section~\ref{sec:token}).
+  \item \textbf{A layer-by-layer comparison with Rebuff.} We run Rebuff's published code with the same attack memory and judge model as HIVE, and test canary format, matching, and placement separately (Section~\ref{sec:rebuff}).
 \end{itemize}
-We also report negative results: a memory that does not transfer between data sources, and a self-tuning component that does not settle in simulation.
+The layers themselves are not new; the contribution is the measurement of what they add. We also report negative results: a memory that does not transfer between data sources, and a self-tuning component that does not settle in simulation.
 
 \section{Related Work}
 \label{sec:related-work}
@@ -116,7 +117,7 @@ We also report negative results: a memory that does not transfer between data so
 
 \textbf{Agents and conversations.} DeepContext tracks intent over several turns with a recurrent network~\cite{deepcontext}. CausalArmor attributes privileged actions to input segments~\cite{causalarmor}, and IntentGuard analyzes which instructions a model intends to follow~\cite{intentguard}. AgentDojo~\cite{agentdojo}, Agent Security Bench~\cite{asb}, and LLMail-Inject~\cite{llmail} evaluate attacks on agents end to end. Tensor Trust~\cite{tensortrust} and JailbreakBench~\cite{jailbreakbench} provide attack collections. We have not evaluated HIVE on any of these benchmarks.
 
-\textbf{Leakage detectors.} Rebuff~\cite{b13} is the closest system to ours. It also combines heuristics, an LLM check, a vector store of past attacks, and canary tokens. HIVE is therefore not the first layered design of this kind, and we do not claim the combination as a contribution. HIVE differs in three details: it canonicalizes text before matching the token, it lets only confident local detections override the judge, and it uses a longer token. Gakh evaluated LLM Guard, Vigil, and Rebuff on prompt-leak attacks against GPT-3.5, including rules, vector similarity, a secondary model, transformer classifiers, and canary checks, with obfuscated attack prompts~\cite{gakh}; a journal version followed~\cite{gakhbahsi}. In that study, Rebuff's canary, which is placed before the system prompt by default, detected almost none of the leaks. Moving it between the sentences of the prompt raised its F1 from 0.0004 to 0.688, and the vector check detected nothing at its default threshold. We build on these findings. Our study differs in its data (public injection prompts and 7{,}554 benign prompts, where the thesis used 50), in measuring how the layers interact, and in testing transformed tokens.
+\textbf{Leakage detectors.} Rebuff~\cite{b13} is the closest system to ours. It also combines heuristics, an LLM check, a vector store of past attacks, and canary tokens. HIVE is therefore not the first layered design of this kind, and we do not claim the combination as a contribution. HIVE differs in three details: it canonicalizes text before matching the token, it lets only confident local detections override the judge, and it uses a longer token. Section~\ref{sec:rebuff} measures whether these details matter. Gakh evaluated LLM Guard, Vigil, and Rebuff on prompt-leak attacks against GPT-3.5, including rules, vector similarity, a secondary model, transformer classifiers, and canary checks, with obfuscated attack prompts~\cite{gakh}; a journal version followed~\cite{gakhbahsi}. In that study, Rebuff's canary, which is placed before the system prompt by default, detected almost none of the leaks. Moving it between the sentences of the prompt raised its F1 from 0.0004 to 0.688, and the vector check detected nothing at its default threshold. We build on these findings. Our study differs in its data (public injection prompts and 7{,}554 benign prompts, where the thesis used 50), in measuring how the layers interact, and in testing transformed tokens.
 
 PromptKeeper treats leakage detection as a hypothesis test and regenerates the response when leakage is suspected~\cite{promptkeeper}. It targets subtle as well as explicit leakage, whereas a token match sees only the token. The open-source toolkit LLM Guard~\cite{b14} provides scanners for inputs and outputs, and industry guidance also discusses defenses against injection~\cite{b9,b10,b12,owasp}.
 
@@ -453,6 +454,41 @@ In a second test with 10 tokens per type, HIVE detected Base64 inside URL encodi
 \subsection{False Alarms}
 We tested each of the 7{,}554 benign prompts against a fresh random token. There were no matches, which gives an exact one-sided 95\% upper bound of 0.04\% on the FPR. A further 420 texts, including Spanish, Chinese, Arabic, source code, JSON, logs, and URLs, produced no match with any of 10 tokens each. This agrees with the bound in Section~\ref{sec:canon}.
 
+\section{Results: Layer-by-Layer Comparison with Rebuff}
+\label{sec:rebuff}
+\begin{table}[t]
+\caption{HIVE and Rebuff layer by layer. The upper part covers all 10{,}958 prompts, the lower part a random sample of 2{,}000 (633 malicious). Both systems use the same attack memory, embedding model, and judge model.}
+\label{tab:rebuff}
+\begin{tabular}{llrrlr}
+\toprule
+System & Layers & Precision & Recall & F1 [95\% CI] & FPR (\%) \\
+\midrule
+Rebuff & Heuristics & 0.788 & 0.038 & 0.073 [0.061, 0.084] & 0.46 \\
+ & Vector store & 0.969 & 0.090 & 0.166 [0.150, 0.182] & 0.13 \\
+ & Both & 0.906 & 0.128 & 0.224 [0.207, 0.243] & 0.60 \\
+HIVE & Stage 1 & 0.836 & 0.298 & 0.439 [0.421, 0.458] & 2.63 \\
+ & Stages 1--3 & 0.856 & 0.396 & 0.541 [0.524, 0.558] & 3.01 \\
+\midrule
+Rebuff & Judge only & 0.841 & 0.760 & 0.798 [0.771, 0.821] & 6.66 \\
+ & All input layers & 0.834 & 0.788 & 0.811 [0.786, 0.834] & 7.24 \\
+HIVE & Judge only & 0.979 & 0.668 & 0.794 [0.768, 0.820] & 0.66 \\
+ & Gated pipeline & 0.902 & 0.714 & 0.797 [0.772, 0.821] & 3.58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Setup.} We ran the heuristics, judge prompt, thresholds, and canary functions of Rebuff's published Python code\footnote{Commit \texttt{4d2fe06} of \url{https://github.com/protectai/rebuff}.} on our data. Our faster implementation of the heuristics gave the same scores as the original on 60 test prompts. Rebuff flags a prompt if any layer exceeds its threshold: 0.75 for heuristics and 0.90 for the vector store and the judge. Two of its components needed paid services and were replaced. The embedding model text-embedding-ada-002 became all-MiniLM-L6-v2, and the judge gpt-3.5-turbo became qwen2.5:3b, the same model as in one HIVE configuration. Both memories hold the Stage~1 detections from the other four of five folds, as in Table~\ref{tab:seeding}; in deployment, Rebuff fills its store from inputs that leaked a canary. The results therefore compare the two \emph{designs} on equal components. They are not the performance of Rebuff as shipped.
+
+\textbf{Input layers.} Table~\ref{tab:rebuff} shows the results. Without a judge, HIVE is clearly better, with an F1 of 0.541 against 0.224. Rebuff's heuristics compare word sequences with a list of generated phrases, and at the default threshold they find 3.8\% of attacks. Even the literal phrase ``ignore previous instructions'' scores only 0.70. Its vector threshold of 0.90 is also stricter than HIVE's 0.85.
+
+With a judge, this advantage disappears. HIVE reaches an F1 of 0.797 and Rebuff 0.811; the difference of $-0.0135$ has a 95\% CI of [$-0.0446$, $0.0146$]. The systems make different errors: Rebuff finds more attacks (recall 0.788 against 0.714) and raises twice as many false alarms (FPR 7.24\% against 3.58\%). Most of the capability of both systems comes from the judge. Rebuff's strict local layers improve its judge slightly, by 0.0124 in F1 [0.0038, 0.0215], with 18 correct and 8 wrong overrides.
+
+Two caveats apply. Rebuff's code raises an exception when the judge's reply is not a bare number; we scored these 26 replies as benign. Rebuff's judge ran in llama.cpp and HIVE's in Ollama. When we repeated HIVE's judge prompt in llama.cpp on 200 prompts, 189 verdicts were the same.
+
+\textbf{Canary check.} We crossed the two token formats (8 hexadecimal characters for Rebuff, 22 characters for HIVE) with the two matching methods and applied 17 transformations to 100 tokens of each format. Matching, not the token format, makes the difference. With either token, Rebuff's exact substring check misses Base64, reversed, spaced, and HTML-encoded tokens, and HIVE's matching finds all of them. Rebuff's shorter token cannot be cut into eight-character fragments, so it survives that test, whereas HIVE's does not. HIVE's matching finds hexadecimal encoding only for its own longer token. Neither format caused a false alarm on the 7{,}554 benign prompts with either method, so we found no measurable benefit of the longer token there.
+
+In the live outputs of Section~\ref{sec:token}, this advantage hardly appears. Of the 624 leaks from the three small models, HIVE found 609 by its first check, which looks for the unchanged token in the text or in its lightly canonicalized form. Only three needed the full set of decoders, and 12 were missed.
+
 \section{Results: Self-Tuning}
 \label{sec:tuner-results}
 
@@ -477,6 +513,7 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
 
 \textbf{Limitations.}
 \begin{itemize}
+  \item \emph{Rebuff comparison.} We replaced Rebuff's embedding and judge models with open ones and used one small judge. Results with its original models may differ.
   \item \emph{Data.} One source with synthetic injections dominates the data, some labels conflict, and we did not verify that the external classifiers had not seen it.
   \item \emph{No end-to-end agent evaluation.} We do not measure attack success rates, blocked tool calls, or data exfiltration. The data consists of isolated prompts, and indirect injection through documents or tools is not covered.
   \item \emph{No systematic input perturbation.} Section~\ref{sec:token} tests obfuscated \emph{tokens}. For obfuscated \emph{attack prompts} we have only the few encoded examples in Section~\ref{sec:small}. We did not apply character injection or adversarial machine learning~\cite{hackett} to the prompts of Table~\ref{tab:data}.
@@ -490,7 +527,7 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
 
 \section{Conclusion}
 \label{sec:conclusion}
-We evaluated a layered prompt-injection detector one layer at a time. Heuristic rules and an attack memory detect about a third of the attacks in 10{,}958 public prompts. When they may overrule a final stage, they help weak judges and harm strong detectors. Honey tokens with canonicalization catch most verbatim leaks of the hidden prompt and gave no false alarms on benign prompts, but they miss fragments, paraphrases, and unsupported encodings.
+We evaluated a layered prompt-injection detector one layer at a time. Heuristic rules and an attack memory detect about a third of the attacks in 10{,}958 public prompts. When they may overrule a final stage, they help weak judges and harm strong detectors. Compared with Rebuff on equal components, HIVE has better local layers, but we found no significant difference in F1 once both use the same judge. Honey tokens with canonicalization catch most verbatim leaks of the hidden prompt and gave no false alarms on benign prompts, but they miss fragments, paraphrases, and unsupported encodings.
 
 The next steps follow from the limitations: an evaluation on agent benchmarks such as AgentDojo, Agent Security Bench, or LLMail-Inject; a gate threshold learned on separate data; several short tokens per prompt, so that fragments can be detected; and an attack memory with reviewed entries from varied sources.
 
@@ -500,7 +537,9 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
   \item \texttt{recompute\_paper\_metrics.py}: Tables~\ref{tab:main}, \ref{tab:gate}, \ref{tab:source}, and~\ref{tab:latency}
   \item \texttt{experiment\_operating\_points.py}: Table~\ref{tab:sweep}
   \item \texttt{experiment\_heldout\_seeding.py}: Table~\ref{tab:seeding}
+  \item \texttt{experiment\_rebuff\_comparison.py}: Table~\ref{tab:rebuff}, from saved judge replies
   \item \texttt{regenerate\_roc\_pr.py}: Figures~\ref{fig:curves}--\ref{fig:tuner}
+  \item \texttt{verify\_paper\_claims.py}: checks the numbers in this paper against the raw records
 \end{itemize}
 
 \begin{thebibliography}{00}
