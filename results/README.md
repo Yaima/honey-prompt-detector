@@ -3,6 +3,7 @@
 | File | Contents | Produced by |
 |---|---|---|
 | `verified_metrics.json` | Every headline number, recomputed from per-sample files | `scripts/recompute_paper_metrics.py` |
+| `data_source_check.json` | Origin of the two local CSV sources; effect of labelling 23 role-play prompts benign | `scripts/check_data_sources.py` |
 | `EVALUATION_SUMMARY.md` | Readable summary of the above | written from `verified_metrics.json` |
 | `full_pipeline_per_sample_*.csv` | Per-prompt decisions for each Stage 4 judge | `scripts/full_pipeline_evaluation.py` |
 | `sentinel_per_sample.csv`, `baseline_*_per_sample.csv` | Per-prompt decisions of external classifiers | `scripts/sentinel_baseline_evaluation.py`, `scripts/baseline_evaluation.py` |
