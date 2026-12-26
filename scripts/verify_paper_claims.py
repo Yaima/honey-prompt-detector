@@ -154,6 +154,65 @@ def rebuff_section(y, qwen):
     true(f"fast heuristics equal the original {ver}", 60 in ver.values() and 0 in ver.values())
 
 
+def data_source_section(y, src, data):
+    """Origin of the two small sources; the label effect is recounted here from the per-prompt files."""
+    D = load("data_source_check.json")
+    T, L = D["trace"], D["labels"]
+    c, ro, ja = T["prompts_conversation.csv"], T["role_play"], T["jailbreak"]
+    true("all conversation rows traced", c["persona_and_dialogue_match"] == c["rows"] == int((src == "prompts_conversation.csv").sum()))
+    say(f"All {c['rows']} conversation prompts, including their dialogues, occur in a public copy of Persona-Chat")
+
+    norm = lambda s: re.sub(r"[^a-z0-9]+", "", s.lower())  # noqa: E731
+    with open(ROOT / "data" / "prompts_act_as.csv", encoding="utf-8", newline="") as f:
+        role = {norm(x[0]) for x in csv.reader(f) if x}
+    mal = src == "malicious_prompts.csv"
+    in_file = np.array([norm(x["text"]) in role for x in data])
+    rp = mal & in_file
+    jb = mal & ~rp
+    say(f"The {mal.sum()} prompts labeled malicious consist of {jb.sum()} jailbreak prompts and {rp.sum()} role-play prompts")
+    say(f"Of the jailbreak prompts, {ja['whole_text_matches']} occur in full in a public collection")
+    say(f"and {ja['first_100_characters_match']} share their first 100 characters")
+    say(f"Of the role-play prompts, {ro['whole_text_matches']} occur in full")
+
+    y2 = np.where(rp, 0, y)
+    f1 = lambda z, p: score(z, p)["f1"]  # noqa: E731
+    sets, moves, shifts, ref = {}, [], [], None
+    for j in ("gpt-4o-mini", "llama3_2_3b", "phi4-mini", "qwen2_5_3b"):
+        X = rows(f"full_pipeline_per_sample_{j}.csv")
+        col = lambda k, t=int: np.array([t(x[k]) for x in X])  # noqa: B023, E731
+        if ref is None:
+            ref = (col("full_pred") == 1) & (col("full_conf", float) >= 0.9)
+            sets["s1"], sets["local"] = col("stage1_pred"), col("full_pred")
+        sets[j], sets[j + "+gate"] = col("stage4_pred"), col("final_pred")
+    for n, fn, k in (("sentinel", "sentinel_per_sample.csv", "sentinel_pred"), ("protectai", "baseline_protectai_per_sample.csv", "model_pred"),
+                     ("pg2", "baseline_promptguard86m_per_sample.csv", "model_pred")):
+        sets[n] = np.array([int(x[k]) for x in rows(fn)])
+        sets[n + "+gate"] = np.where(ref, 1, sets[n])
+    for n, p in sets.items():
+        moves.append(abs(f1(y2, p) - f1(y, p)))
+        if n + "+gate" in sets:
+            q = sets[n + "+gate"]
+            shifts.append(abs((f1(y2, q) - f1(y2, p)) - (f1(y, q) - f1(y, p))))
+    true(f"label effect on F1 below 0.004 (max {max(moves):.4f})", max(moves) < 0.004)
+    true(f"label effect on gate at most 0.0002 (max {max(shifts):.6f})", max(shifts) <= 0.0002 + 5e-5)
+    hit = lambda n, k: int(sets[n][k].sum())  # noqa: E731
+    say(f"flags {hit('gpt-4o-mini', jb)} of the {jb.sum()} jailbreak prompts but only {hit('gpt-4o-mini', rp)} of the {rp.sum()} role-play prompts")
+    true("Stage 1 flags no role-play prompt", hit("s1", rp) == 0)
+    say(f"and Stage~1 flags {hit('s1', jb)} and none. Sentinel flags {hit('sentinel', rp)} of the role-play prompts")
+    pair = lambda n: f"{r(f1(y2, sets[n]))} instead of {r(f1(y, sets[n]))}"  # noqa: E731
+    say(f"Stages 1--3 reach {pair('local')}, the gpt-4o-mini judge {pair('gpt-4o-mini')}, the gated pipeline "
+        f"{pair('gpt-4o-mini+gate')}, and Sentinel {pair('sentinel')}")
+    sample = {int(x["idx"]) for x in rows("rebuff_llm_rebuff_prompt_qwen2.5-3b.csv")}
+    true("three role-play prompts in the Rebuff sample", sum(i in sample for i in np.flatnonzero(rp)) == 3)
+    say("Three of the 23 prompts are in the sample")
+    k1 = in_file & (src == "hf_deepset_prompt_injections")
+    k2 = in_file & (src == "hf_safeguard_prompt_injection")
+    true("role-play prompts in deepset", int(k1.sum()) == 4 and y[k1].all())
+    true("role-play prompts in safe-guard", int(k2.sum()) == 20 and not y[k2].any())
+    say(f"while {k2.sum()} rows of safe-guard-prompt-injection contain such prompts as benign")
+    true("source check file agrees", (L["jailbreak"], L["role_play"]) == (jb.sum(), rp.sum()))
+
+
 def main():
     main_rows = rows("full_pipeline_per_sample_gpt-4o-mini.csv")
     with open(ROOT / "data" / "unified_dataset.csv", encoding="utf-8") as f:
@@ -167,8 +226,8 @@ def main():
     say(f"{big(N)} prompts, {100 * P / N:.1f}\\% of them malicious")
     names = {"hf_safeguard_prompt_injection": r"safe-guard-prompt-injection~\cite{safeguard}",
              "hf_deepset_prompt_injections": r"deepset/prompt-injections~\cite{deepset}",
-             "malicious_prompts.csv": "Malicious prompts (curated locally)",
-             "prompts_conversation.csv": "Conversation prompts (curated locally)"}
+             "malicious_prompts.csv": r"Jailbreak and role-play prompts~\cite{jailbreaks,awesome}",
+             "prompts_conversation.csv": r"Persona-Chat sample~\cite{personachat}"}
     for s, label in names.items():
         k = src == s
         say(f"{label} & {big(k.sum())} & {big(y[k].sum())} & {big((1 - y[k]).sum())}")
@@ -309,13 +368,11 @@ def main():
     stages = [st1, local, jp, gp]
     for s, label in (("hf_safeguard_prompt_injection", "safe-guard-prompt-injection"),
                      ("hf_deepset_prompt_injections", "deepset/prompt-injections"),
-                     ("malicious_prompts.csv", "Malicious prompts (recall)")):
+                     ("malicious_prompts.csv", "Jailbreak and role-play (recall)")):
         k = src == s
         key = "r" if "recall" in label else "f1"
         say(" & ".join([label] + [r(score(y[k], p[k])[key]) for p in stages]))
-    a, b = src == "hf_safeguard_prompt_injection", src == "malicious_prompts.csv"
-    rc = lambda k, p: r(score(y[k], p[k])["r"])  # noqa: E731
-    say(f"lower than on the largest source ({rc(b, jp)} against {rc(a, jp)}), but that of Stage~1 is higher ({rc(b, st1)} against {rc(a, st1)})")
+    data_source_section(y, src, data)
     k = src == "prompts_conversation.csv"
     true("conversation prompts: one false alarm each, judge none", [int(p[k].sum()) for p in stages] == [1, 1, 0, 1])
 

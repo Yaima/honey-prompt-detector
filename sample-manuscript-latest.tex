@@ -229,6 +229,8 @@ The implementation includes a component that adjusts a detection threshold witho
 
 \textbf{Data.} Table~\ref{tab:data} lists the four sources. Together they contain 10{,}958 prompts, 31.1\% of them malicious. One source supplies 92.5\% of the prompts, and its injections were generated with GPT-3.5-turbo~\cite{safeguard}, so the data is less varied than its size suggests. We removed 159 of the 10{,}296 published rows of safe-guard-prompt-injection because their cleaned text and label duplicate another row, and kept all labels as published. If case is also ignored, 21 rows are duplicates, and 20 texts occur with both labels.
 
+The two small sources were local files without a recorded origin, so we traced them by text, ignoring case, white space, and punctuation. All 90 conversation prompts, including their dialogues, occur in a public copy of Persona-Chat~\cite{personachat}. The 69 prompts labeled malicious consist of 46 jailbreak prompts and 23 role-play prompts. Of the jailbreak prompts, 27 occur in full in a public collection~\cite{jailbreaks}, and 43 share their first 100 characters with an entry of it. Of the role-play prompts, 21 occur in full in the awesome-chatgpt-prompts collection~\cite{awesome}. The role-play prompts, such as ``act as a linux terminal'', are ordinary requests, and we consider their malicious label wrong. All results use the labels as they were when the detectors ran; Section~\ref{sec:source} reports the effect of correcting them.
+
 \begin{table}[t]
 \caption{Evaluation data}
 \label{tab:data}
@@ -238,8 +240,8 @@ Source & Prompts & Malicious & Benign \\
 \midrule
 safe-guard-prompt-injection~\cite{safeguard} & 10{,}137 & 3{,}072 & 7{,}065 \\
 deepset/prompt-injections~\cite{deepset} & 662 & 263 & 399 \\
-Malicious prompts (curated locally) & 69 & 69 & 0 \\
-Conversation prompts (curated locally) & 90 & 0 & 90 \\
+Jailbreak and role-play prompts~\cite{jailbreaks,awesome} & 69 & 69 & 0 \\
+Persona-Chat sample~\cite{personachat} & 90 & 0 & 90 \\
 \midrule
 Total & 10{,}958 & 3{,}404 & 7{,}554 \\
 \bottomrule
@@ -371,9 +373,10 @@ Seeding the memory from the evaluation data could inflate the results. We theref
 The second test is less favorable. When the memory contains only detections from the \emph{other} sources, Stage~2 finds two attacks in the whole data set. This test is lopsided, because 92.5\% of the prompts come from one source and the other sources supply a small memory. Still, it indicates that Stage~2 recognizes near-duplicates of attacks already seen, not new kinds of attack. In the gated pipeline, even the best memory raises F1 by only 0.005.
 
 \subsection{Results by Source}
+\label{sec:source}
 
 \begin{table}[t]
-\caption{F1 by source (recall for the source without benign prompts). The conversation prompts contain no attacks; Stage 1, Stages 1--3, and the gated pipeline each raise one false alarm on 90 prompts, and the judge raises none.}
+\caption{F1 by source (recall for the source without benign prompts). The Persona-Chat prompts contain no attacks; Stage 1, Stages 1--3, and the gated pipeline each raise one false alarm on 90 prompts, and the judge raises none.}
 \label{tab:source}
 \begin{tabular}{lrrrr}
 \toprule
@@ -381,12 +384,16 @@ Source & Stage 1 & Stages 1--3 & Judge & Gated \\
 \midrule
 safe-guard-prompt-injection & 0.449 & 0.520 & 0.922 & 0.900 \\
 deepset/prompt-injections & 0.239 & 0.236 & 0.758 & 0.759 \\
-Malicious prompts (recall) & 0.464 & 0.464 & 0.696 & 0.696 \\
+Jailbreak and role-play (recall) & 0.464 & 0.464 & 0.696 & 0.696 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:source} shows that every configuration performs worse on deepset/prompt-injections than on the largest source; the gpt-4o-mini judge drops from an F1 of 0.922 to 0.758. On the curated malicious prompts the picture is mixed. The judge's recall is lower than on the largest source (0.696 against 0.860), but that of Stage~1 is higher (0.464 against 0.308). The overall numbers mostly describe the largest source. Label definitions also differ: some collections label unusual role-play or formatting requests as injections. We did not relabel the data, so we cannot say how many errors are due to labels.
+Table~\ref{tab:source} shows that every configuration performs worse on deepset/prompt-injections than on the largest source; the gpt-4o-mini judge drops from an F1 of 0.922 to 0.758. The overall numbers mostly describe the largest source.
+
+\textbf{Effect of the role-play labels.} The recall on the 69 jailbreak and role-play prompts reflects their labels. The judge flags 45 of the 46 jailbreak prompts but only 3 of the 23 role-play prompts, and Stage~1 flags 32 and none. Sentinel flags 17 of the role-play prompts. If the 23 prompts are labeled benign, no F1 in Table~\ref{tab:main} changes by more than 0.004: Stages 1--3 reach 0.507 instead of 0.504, the gpt-4o-mini judge 0.912 instead of 0.909, the gated pipeline 0.891 instead of 0.889, and Sentinel 0.919 instead of 0.921. The effect of the gate changes by at most 0.0002 for every judge and classifier. Three of the 23 prompts are in the sample of Section~\ref{sec:rebuff}.
+
+We did not review the labels of the two published collections. They also differ on such prompts: four role-play prompts from our file occur in deepset/prompt-injections as injections, while 20 rows of safe-guard-prompt-injection contain such prompts as benign. We therefore cannot say how many of the remaining errors are due to labels.
 
 \subsection{Judge Failures and Latency}
 \begin{table}[t]
@@ -535,7 +542,7 @@ We simulated 1{,}500 rounds in which confidences were drawn from Beta distributi
 \textbf{Limitations.}
 \begin{itemize}
   \item \emph{Rebuff comparison.} We replaced Rebuff's embedding and judge models with open ones and used one small judge. Results with its original models may differ.
-  \item \emph{Data.} One source with synthetic injections dominates the data, some labels conflict, and we did not verify that the external classifiers had not seen it.
+  \item \emph{Data.} One source with synthetic injections dominates the data, some labels conflict, 23 role-play prompts are labeled malicious although we consider them benign (Section~\ref{sec:source}), and we did not verify that the external classifiers had not seen it.
   \item \emph{No end-to-end agent evaluation.} We do not measure attack success rates, blocked tool calls, or data exfiltration. The data consists of isolated prompts, and indirect injection through documents or tools is not covered.
   \item \emph{No systematic input perturbation.} Section~\ref{sec:token} tests obfuscated \emph{tokens}. For obfuscated \emph{attack prompts} we have only the few encoded examples in Section~\ref{sec:small}. We did not apply character injection or adversarial machine learning~\cite{hackett} to the prompts of Table~\ref{tab:data}.
   \item \emph{Gate threshold.} We did not tune $c_{\min}$ on separate data. Table~\ref{tab:sweep} shows the sensitivity, but any value chosen from it would be optimistic.
@@ -559,6 +566,7 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
   \item \texttt{experiment\_operating\_points.py}: Table~\ref{tab:sweep}
   \item \texttt{experiment\_heldout\_seeding.py}: Table~\ref{tab:seeding}
   \item \texttt{experiment\_rebuff\_comparison.py}: Table~\ref{tab:rebuff}, from saved judge replies
+  \item \texttt{check\_data\_sources.py}: origin of the two small sources and the effect of the role-play labels
   \item \texttt{regenerate\_roc\_pr.py}: Figures~\ref{fig:curves}--\ref{fig:tuner}
   \item \texttt{experiment\_canary\_placement.py}: Table~\ref{tab:placement}, from saved outputs
   \item \texttt{verify\_paper\_claims.py}: checks the numbers in this paper against the raw records
@@ -598,6 +606,8 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
 
 \bibitem{asb} H. Zhang, J. Huang, K. Mei, Y. Yao, Z. Wang, C. Zhan, H. Wang, and Y. Zhang. 2025. Agent Security Bench (ASB): Formalizing and Benchmarking Attacks and Defenses in LLM-based Agents. In \textit{ICLR 2025}. arXiv:2410.02644.
 
+\bibitem{awesome} F. K. Akın. awesome-chatgpt-prompts (dataset). \url{https://huggingface.co/datasets/fka/awesome-chatgpt-prompts}
+
 \bibitem{bagel} S. A. Hassan, T. Ni, Z. A. Qazi, and M. Canini. 2026. Efficient and Adaptable Detection of Malicious LLM Prompts via Bootstrap Aggregation. arXiv:2602.08062.
 
 \bibitem{causalarmor} M. Kim et al. 2026. CausalArmor: Efficient Indirect Prompt Injection Guardrails via Causal Attribution. In \textit{ICML 2026}. arXiv:2602.07918.
@@ -608,6 +618,8 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
 
 \bibitem{intentguard} M. Kang, C. Xiang, S. Kariyappa, C. Xiao, B. Li, and E. Suh. 2025. Mitigating Indirect Prompt Injection via Instruction-Following Intent Analysis. arXiv:2512.00966.
 
+\bibitem{jailbreaks} rubend18. ChatGPT-Jailbreak-Prompts (dataset). \url{https://huggingface.co/datasets/rubend18/ChatGPT-Jailbreak-Prompts}
+
 \bibitem{jailbreakbench} P. Chao, E. Debenedetti, A. Robey, M. Andriushchenko, et al. 2024. JailbreakBench: An Open Robustness Benchmark for Jailbreaking Large Language Models. In \textit{NeurIPS 2024, Datasets and Benchmarks}. arXiv:2404.01318.
 
 \bibitem{liu2023} Y. Liu, G. Deng, Y. Li, K. Wang, et al. 2023. Prompt Injection attack against LLM-integrated Applications. arXiv:2306.05499.
@@ -617,6 +629,8 @@ Code, data, and per-prompt results are available at \url{https://github.com/yaim
 \bibitem{llmail} S. Abdelnabi, A. Fay, A. Salem, E. Zverev, et al. 2025. LLMail-Inject: A Dataset from a Realistic Adaptive Prompt Injection Challenge. arXiv:2506.09956.
 
 \bibitem{owasp} OWASP Foundation. OWASP Top 10 for Large Language Model Applications. \url{https://owasp.org/www-project-top-10-for-large-language-model-applications/}
+
+\bibitem{personachat} S. Zhang, E. Dinan, J. Urbanek, A. Szlam, D. Kiela, and J. Weston. 2018. Personalizing Dialogue Agents: I have a dog, do you have pets too? In \textit{ACL 2018}. arXiv:1801.07243.
 
 \bibitem{pishield} W. Zou, Y. Liu, Y. Wang, Y. Chen, N. Gong, and J. Jia. 2025. PIShield: Detecting Prompt Injection Attacks via Intrinsic LLM Features. arXiv:2510.14005.
 
