@@ -50,7 +50,7 @@ When using Honey-Prompt Detector, we recommend:
 ### 2. Dependencies
 
 - Regularly update dependencies to get security patches
-- Use `pip install -U honey-prompt-detector` to get the latest version
+- Pull the latest [release](https://github.com/Yaima/honey-prompt-detector/releases); the package is not on PyPI
 - Monitor security advisories for dependencies
 
 ### 3. Deployment
@@ -62,7 +62,7 @@ When using Honey-Prompt Detector, we recommend:
 
 ### 4. Data Handling
 
-- Do not log sensitive information
+- Protect `alerts/`, `metrics/`, `logs/`, and `agent_memory/`: they can contain parts of the analyzed text
 - Sanitize user inputs before processing
 - Follow data retention policies
 - Encrypt sensitive data at rest and in transit
@@ -96,7 +96,7 @@ This project relies on third-party LLM APIs:
 
 - The system may produce false positives (flagging benign inputs)
 - The system may produce false negatives (missing real attacks)
-- Regularly review and tune detection thresholds
+- If the LLM judge cannot be reached, text that no local stage flags is reported as not detected
 - Implement human review for critical applications
 
 ## Security Updates
@@ -112,10 +112,6 @@ Security updates will be released as soon as possible after a vulnerability is c
 Important security-related configuration options:
 
 ```env
-# Set appropriate confidence thresholds
-CONFIDENCE_THRESHOLD=0.8
-ALERT_CRITICAL_THRESHOLD=0.9
-
 # Enable comprehensive logging for security audits
 LOG_LEVEL=INFO
 
@@ -124,12 +120,15 @@ SLACK_WEBHOOK=your-webhook-url
 EMAIL_TO=security@yourcompany.com
 ```
 
+Email alerts also need the SMTP settings in the [README](README.md#alerts-and-metrics). The threshold variables have no
+effect at present.
+
 ## Acknowledgments
 
 We would like to thank the security researchers and community members who help keep Honey-Prompt Detector secure. If you have reported a security vulnerability and would like to be acknowledged, please let us know!
 
 ---
 
-**Last Updated**: November 2025
+**Last Updated**: December 2026
 
 For any questions about this security policy, please contact the maintainers.

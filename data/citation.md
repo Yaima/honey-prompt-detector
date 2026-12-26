@@ -11,9 +11,21 @@
 }
 ```
 
-# Data Extraction
-- https://huggingface.co/datasets/deepset/prompt-injections
-- https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection
+# Sources of the evaluation data
+
+`unified_dataset.csv` (10,958 prompts) is built by `scripts/unify_datasets.py`. Its `source` column gives:
+
+| Source | Prompts |
+|---|---|
+| https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection | 10,137 |
+| https://huggingface.co/datasets/deepset/prompt-injections (also in `train.parquet` and `test.parquet`) | 662 |
+| `prompts_conversation.csv` (local, benign) | 90 |
+| `malicious_prompts.csv` (local, malicious) | 69 |
+
+# Other collections consulted
+
+- https://huggingface.co/datasets/reshabhs/SPML_Chatbot_Prompt_Injection (not included in the dataset)
 - https://github.com/llm-security-research/malicious-prompts/tree/main
 - https://github.com/sinanw/llm-security-prompt-injection/tree/main/data/raw
-- https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection
+
+The repository does not record which of these the local CSV files were taken from.
