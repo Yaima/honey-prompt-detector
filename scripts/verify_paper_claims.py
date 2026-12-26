@@ -150,6 +150,12 @@ def rebuff_section(y, qwen):
         # Plain test for the token, independent of either system's matching code.
         fl = lambda z: sum(x["token"] in x["output"] for x in z)  # noqa: E731
         say(f"{label} & {len(lk)} & {fl(lk)} & {len(ne)} & {fl(ne)}")
+        q = load("experiment_canary_placement.json")["all_queries"][arr]
+        true(f"figure data for {arr}", (q["prompt_leaks"], q["prompt_leaks_flagged_hive_check"], q["prompt_leaks_flagged_rebuff_check"])
+             == (len(lk), fl(lk), fl(lk)))
+        say(f"{fl(lk)} of {len(lk)}")
+    f = [J[n]["f1"] for n in ("rebuff_llm_only", "rebuff_all_layers", "hive_judge_only", "hive_gated")]
+    say(f"all four configurations lie between {min(f):.3f} and {max(f):.3f}")
     ver = load("experiment_rebuff_verification.json")
     true(f"fast heuristics equal the original {ver}", 60 in ver.values() and 0 in ver.values())
 

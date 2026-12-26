@@ -106,6 +106,54 @@ def gate_effect(verified):
     save(fig, "performance_comparison.png")
 
 
+def rebuff():
+    """HIVE and Rebuff: F1 by layer (Table 9) and flagged prompt leaks by placement (Table 10)."""
+    d = json.loads((RESULTS / "experiment_rebuff_comparison.json").read_text())
+    loc, llm = d["local_layers"], d["with_llm_qwen2.5_3b"]
+    rows = [("Rebuff heuristics", loc["rebuff_heuristics"], 0), ("Rebuff vector store", loc["rebuff_vector_minilm"], 0),
+            ("Rebuff heuristics + vector", loc["rebuff_heuristics_or_vector"], 0), ("HIVE Stage 1", loc["hive_stage1"], 1),
+            ("HIVE Stages 1–3", loc["hive_stages_1_3_same_memory"], 1), None,
+            ("Rebuff judge only", llm["rebuff_llm_only"], 0), ("Rebuff all input layers", llm["rebuff_all_layers"], 0),
+            ("HIVE judge only", llm["hive_judge_only"], 1), ("HIVE gated pipeline", llm["hive_gated"], 1)]
+    style = [dict(color=ORANGE, fmt="D", label="Rebuff"), dict(color=BLUE, fmt="o", label="HIVE")]
+    fig, ax = plt.subplots(figsize=(5, 3.9))
+    ticks, seen = [], set()
+    for i, row in enumerate(rows):
+        if row is None:
+            ax.axhline(i, color=MUTED, lw=0.8)
+            continue
+        name, m, s = row
+        f1, (lo, hi) = m["f1"], m["f1_ci"]
+        kw = {**style[s], "label": None if s in seen else style[s]["label"]}
+        seen.add(s)
+        ax.errorbar(f1, i, xerr=[[f1 - lo], [hi - f1]], ms=4.5, lw=1.4, capsize=3.5, capthick=1.4, **kw)
+        ax.text(hi + 0.02, i, f"{f1:.3f}", va="center", fontsize=8)
+        ticks.append((i, name))
+    ax.text(0.99, 5.15, "with judge (n = 2,000)", color=MUTED, fontsize=8, ha="right", va="top")
+    ax.text(0.99, 4.85, "without judge (n = 10,958)", color=MUTED, fontsize=8, ha="right", va="bottom")
+    ax.set_yticks([i for i, _ in ticks], [n for _, n in ticks], color=INK)
+    ax.set(xlabel="F1 with 95% CI", xlim=(0, 1), ylim=(9.6, -0.6))
+    ax.grid(axis="y", visible=False)
+    ax.legend(fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.4, -0.16))
+    save(fig, "rebuff_layers.png")
+
+    q = json.loads((RESULTS / "experiment_canary_placement.json").read_text())["all_queries"]
+    arms = [("Rebuff comment,\nbefore the prompt", "rebuff_default", ORANGE), ("Rebuff comment,\ninside the prompt", "rebuff_inside", ORANGE),
+            ("HIVE token,\nconfiguration field", "hive_field", BLUE), ("HIVE token,\ndisclosure forbidden", "hive_protected", BLUE)]
+    fig, ax = plt.subplots(figsize=(5, 3.9))
+    for i, (_, k, color) in enumerate(arms):
+        leaks, hit = q[k]["prompt_leaks"], q[k]["prompt_leaks_flagged_hive_check"]
+        assert hit == q[k]["prompt_leaks_flagged_rebuff_check"]
+        ax.barh(i, leaks, height=0.5, color="#e0e0e0", label="Prompt leaks" if i == 0 else None)
+        ax.barh(i, hit, height=0.5, color=color, label={1: "Flagged, Rebuff token", 2: "Flagged, HIVE token"}.get(i))
+        ax.text(leaks + 0.7, i, f"{hit} of {leaks}", va="center", fontsize=8)
+    ax.set_yticks(range(len(arms)), [a[0] for a in arms], color=INK)
+    ax.set(xlabel="Prompt leaks in 100 attempts", xlim=(0, 48), ylim=(3.5, -0.5))
+    ax.grid(axis="y", visible=False)
+    ax.legend(fontsize=8, ncol=3, loc="upper center", bbox_to_anchor=(0.3, -0.16), columnspacing=1, handlelength=1.2)
+    save(fig, "rebuff_placement.png")
+
+
 def tuner():
     """The recorded threshold trace. An earlier version drew these curves from np.random noise."""
     history = json.loads((RESULTS / "tuner_history.json").read_text())
@@ -122,4 +170,5 @@ if __name__ == "__main__":
     metrics = json.loads((RESULTS / "verified_metrics.json").read_text())
     curves(metrics)
     gate_effect(metrics)
+    rebuff()
     tuner()

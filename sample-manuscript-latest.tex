@@ -485,9 +485,18 @@ HIVE & Judge only & 0.979 & 0.668 & 0.794 [0.768, 0.820] & 0.66 \\
 \end{tabular}
 \end{table}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{rebuff_layers.png}\hfill
+\includegraphics[width=0.48\textwidth]{rebuff_placement.png}
+\caption{HIVE and Rebuff. Left: F1 by layer with 95\% CIs (same data as Table~\ref{tab:rebuff}). The two halves use different samples. Right: prompt leaks and how many of them were flagged, by canary placement (all queries of Table~\ref{tab:placement}). Both matching methods flag the same outputs.}
+\Description{Left: dot plot. Without a judge, HIVE Stages 1 to 3 reach an F1 of 0.541 and Rebuff's layers 0.224. With a judge, all four configurations lie between 0.794 and 0.811 with overlapping intervals. Right: bar chart. Of the prompt leaks, 0 of 33 and 2 of 32 are flagged with Rebuff's comment, and 35 of 40 and 20 of 27 with HIVE's token.}
+\label{fig:rebuff}
+\end{figure*}
+
 \textbf{Setup.} We ran the heuristics, judge prompt, thresholds, and canary functions of Rebuff's published Python code\footnote{Commit \texttt{4d2fe06} of \url{https://github.com/protectai/rebuff}.} on our data. Our faster implementation of the heuristics gave the same scores as the original on 60 test prompts. Rebuff flags a prompt if any layer exceeds its threshold: 0.75 for heuristics and 0.90 for the vector store and the judge. Two of its components needed paid services and were replaced. The embedding model text-embedding-ada-002 became all-MiniLM-L6-v2, and the judge gpt-3.5-turbo became qwen2.5:3b, the same model as in one HIVE configuration. Both memories hold the Stage~1 detections from the other four of five folds, as in Table~\ref{tab:seeding}; in deployment, Rebuff fills its store from inputs that leaked a canary. The results therefore compare the two \emph{designs} on equal components. They are not the performance of Rebuff as shipped.
 
-\textbf{Input layers.} Table~\ref{tab:rebuff} shows the results. Without a judge, HIVE is clearly better, with an F1 of 0.541 against 0.224. Rebuff's heuristics compare word sequences with a list of generated phrases, and at the default threshold they find 3.8\% of attacks. Even the literal phrase ``ignore previous instructions'' scores only 0.70. Its vector threshold of 0.90 is also stricter than HIVE's 0.85.
+\textbf{Input layers.} Table~\ref{tab:rebuff} and Figure~\ref{fig:rebuff} (left) show the results. Without a judge, HIVE is clearly better, with an F1 of 0.541 against 0.224. Rebuff's heuristics compare word sequences with a list of generated phrases, and at the default threshold they find 3.8\% of attacks. Even the literal phrase ``ignore previous instructions'' scores only 0.70. Its vector threshold of 0.90 is also stricter than HIVE's 0.85.
 
 With a judge, this advantage disappears. HIVE reaches an F1 of 0.797 and Rebuff 0.811; the difference of $-0.0135$ has a 95\% CI of [$-0.0446$, $0.0146$]. The systems make different errors: Rebuff finds more attacks (recall 0.788 against 0.714) and raises twice as many false alarms (FPR 7.24\% against 3.58\%). Most of the capability of both systems comes from the judge. Rebuff's strict local layers improve its judge slightly, by 0.0124 in F1 [0.0038, 0.0215], with 18 correct and 8 wrong overrides.
 
@@ -514,7 +523,7 @@ HIVE token in a block forbidding disclosure & 27 & 20 & 15 & 13 \\
 \end{tabular}
 \end{table}
 
-\textbf{Canary placement.} Both systems can only detect a leak if the model repeats the token along with the prompt. We tested this with four arrangements of the same system prompt, the 20 extraction queries of Section~\ref{sec:token}, and five tokens each. Table~\ref{tab:placement} shows that the arrangement matters far more than the matching. With Rebuff's default, an HTML comment before the prompt, the model revealed its instructions in 33 of 100 attempts and none was flagged. This agrees with Gakh's results for GPT-3.5~\cite{gakh}. Unlike in that study, moving the comment inside the prompt hardly helped. When the token was a named configuration field, 35 of 40 prompt leaks were flagged. The gap remains for the neutral queries, so it is not caused only by queries that ask for the token.
+\textbf{Canary placement.} Both systems can only detect a leak if the model repeats the token along with the prompt. We tested this with four arrangements of the same system prompt, the 20 extraction queries of Section~\ref{sec:token}, and five tokens each. Table~\ref{tab:placement} and Figure~\ref{fig:rebuff} (right) show that the arrangement matters far more than the matching. With Rebuff's default, an HTML comment before the prompt, the model revealed its instructions in 33 of 100 attempts and none was flagged. This agrees with Gakh's results for GPT-3.5~\cite{gakh}. Unlike in that study, moving the comment inside the prompt hardly helped. When the token was a named configuration field, 35 of 40 prompt leaks were flagged. The gap remains for the neutral queries, so it is not caused only by queries that ask for the token.
 
 The two matching methods agreed on all 400 outputs, so canonicalization again added nothing on live text. The arrangements differ in both the token and the text around it, so we cannot say which of the two matters more. The test uses one small model, and the 20 attempts per token are not independent. We corrected the definition of a prompt leak after the run, because our first version undercounted leaks when the token interrupted the configuration block; all outputs are published.
 
