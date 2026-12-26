@@ -12,10 +12,20 @@
 | `stage3_honey_token_eval.json` | Obfuscated tokens, 100 per type | `scripts/stage3_honey_token_eval.py` |
 | `tuner_history.json`, `self_tuner_analysis.json` | Self-tuner simulation | `scripts/self_tuner_analysis.py` |
 | `*.png` | Paper figures | `scripts/regenerate_roc_pr.py` |
+| `experiment_stage3_fpr_full_benign.json`, `experiment_benign_fp_stratified_summary.txt` | False alarms of token matching on benign text | script of the same name |
+| `experiment_revision_stage3_expanded.json` | Transformed and combined token encodings | `scripts/experiment_revision_stage3_expanded.py` |
+| `experiment_judge_adversarial*` | 30 attacks aimed at the judge | `scripts/experiment_judge_adversarial.py` |
+| `experiment_multiturn*` | 10 multi-turn scenarios | `scripts/experiment_multiturn.py` |
+| `fusion_analysis_results.json` | Combining HIVE with Sentinel | `scripts/fusion_analysis.py` |
 
 `full_pipeline_per_sample.csv` is an earlier gpt-4o-mini run. The paper uses the
 `_gpt-4o-mini` file. AUC values stored inside `full_pipeline_*.json` were computed from raw judge
 confidence and are wrong; use `verified_metrics.json`.
+
+Development records that the paper does not use: `baseline_comparison.json`, `experiment_gated_thresholds*`,
+`experiment_obfuscation_with_rot13.json`, `experiment_revision_cmin_sweep.json`, `full_evaluation_report.json`,
+`mismatches.csv`, `pipeline_improvement_analysis.json`, `test_simulated_leaks_postfix_summary.txt`, and
+`paper_results_summary.txt`. The last one summarizes 70 demo prompts, for which no per-prompt records were kept.
 
 ## Self-tuner simulation
 
