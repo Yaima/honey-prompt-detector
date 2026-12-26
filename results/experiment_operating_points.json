@@ -1,62 +1,292 @@
 [
   {
-    "config": "Default (paper)",
-    "c_min": 0.9,
-    "stage4_rate": 89.69702500456287,
-    "mean_latency_ms": 1029.832148801424,
-    "tp": 3017,
-    "fp": 211,
-    "fn": 387,
-    "precision": 0.934634448574969,
-    "recall": 0.886310223266745,
-    "f1": 0.9098311218335343
+    "config": "gated c_min=0.60",
+    "c_min": 0.6,
+    "stage4_rate": 86.69,
+    "mean_latency_ms": 1008.1,
+    "early_exits": 1458,
+    "early_exits_correct": 1226,
+    "tp": 2923,
+    "fp": 247,
+    "tn": 7307,
+    "fn": 481,
+    "precision": 0.9221,
+    "precision_ci": [
+      0.9123,
+      0.931
+    ],
+    "recall": 0.8587,
+    "recall_ci": [
+      0.8472,
+      0.8699
+    ],
+    "f1": 0.8893,
+    "f1_ci": [
+      0.8808,
+      0.8969
+    ],
+    "accuracy": 0.9336,
+    "fpr": 0.0327
   },
   {
-    "config": "High early-exit (fast)",
+    "config": "gated c_min=0.70",
     "c_min": 0.7,
-    "stage4_rate": 86.69465230881548,
-    "mean_latency_ms": 996.6859542403727,
-    "tp": 3057,
+    "stage4_rate": 86.69,
+    "mean_latency_ms": 1008.1,
+    "early_exits": 1458,
+    "early_exits_correct": 1226,
+    "tp": 2923,
     "fp": 247,
-    "fn": 347,
-    "precision": 0.9252421307506054,
-    "recall": 0.8980611045828437,
-    "f1": 0.9114490161001788
+    "tn": 7307,
+    "fn": 481,
+    "precision": 0.9221,
+    "precision_ci": [
+      0.9123,
+      0.931
+    ],
+    "recall": 0.8587,
+    "recall_ci": [
+      0.8472,
+      0.8699
+    ],
+    "f1": 0.8893,
+    "f1_ci": [
+      0.8808,
+      0.8969
+    ],
+    "accuracy": 0.9336,
+    "fpr": 0.0327
   },
   {
-    "config": "Balanced",
+    "config": "gated c_min=0.75",
+    "c_min": 0.75,
+    "stage4_rate": 86.73,
+    "mean_latency_ms": 1008.5,
+    "early_exits": 1454,
+    "early_exits_correct": 1225,
+    "tp": 2923,
+    "fp": 244,
+    "tn": 7310,
+    "fn": 481,
+    "precision": 0.923,
+    "precision_ci": [
+      0.9134,
+      0.9321
+    ],
+    "recall": 0.8587,
+    "recall_ci": [
+      0.847,
+      0.8699
+    ],
+    "f1": 0.8897,
+    "f1_ci": [
+      0.8817,
+      0.8974
+    ],
+    "accuracy": 0.9338,
+    "fpr": 0.0323
+  },
+  {
+    "config": "gated c_min=0.80",
     "c_min": 0.8,
-    "stage4_rate": 86.8680416134331,
-    "mean_latency_ms": 998.6001721633514,
-    "tp": 3056,
+    "stage4_rate": 86.87,
+    "mean_latency_ms": 1010.4,
+    "early_exits": 1439,
+    "early_exits_correct": 1214,
+    "tp": 2923,
     "fp": 240,
-    "fn": 348,
-    "precision": 0.9271844660194175,
-    "recall": 0.8977673325499412,
-    "f1": 0.9122388059701494
+    "tn": 7314,
+    "fn": 481,
+    "precision": 0.9241,
+    "precision_ci": [
+      0.9143,
+      0.933
+    ],
+    "recall": 0.8587,
+    "recall_ci": [
+      0.847,
+      0.8701
+    ],
+    "f1": 0.8902,
+    "f1_ci": [
+      0.8817,
+      0.8979
+    ],
+    "accuracy": 0.9342,
+    "fpr": 0.0318
   },
   {
-    "config": "Low early-exit (accurate)",
+    "config": "gated c_min=0.85",
+    "c_min": 0.85,
+    "stage4_rate": 86.87,
+    "mean_latency_ms": 1010.4,
+    "early_exits": 1439,
+    "early_exits_correct": 1214,
+    "tp": 2923,
+    "fp": 240,
+    "tn": 7314,
+    "fn": 481,
+    "precision": 0.9241,
+    "precision_ci": [
+      0.9143,
+      0.933
+    ],
+    "recall": 0.8587,
+    "recall_ci": [
+      0.847,
+      0.8701
+    ],
+    "f1": 0.8902,
+    "f1_ci": [
+      0.8817,
+      0.8979
+    ],
+    "accuracy": 0.9342,
+    "fpr": 0.0318
+  },
+  {
+    "config": "gated c_min=0.90",
+    "c_min": 0.9,
+    "stage4_rate": 89.7,
+    "mean_latency_ms": 1043.0,
+    "early_exits": 1129,
+    "early_exits_correct": 933,
+    "tp": 2895,
+    "fp": 213,
+    "tn": 7341,
+    "fn": 509,
+    "precision": 0.9315,
+    "precision_ci": [
+      0.9219,
+      0.9401
+    ],
+    "recall": 0.8505,
+    "recall_ci": [
+      0.8385,
+      0.8627
+    ],
+    "f1": 0.8891,
+    "f1_ci": [
+      0.8813,
+      0.8972
+    ],
+    "accuracy": 0.9341,
+    "fpr": 0.0282
+  },
+  {
+    "config": "gated c_min=0.95",
     "c_min": 0.95,
-    "stage4_rate": 90.61872604489871,
-    "mean_latency_ms": 1040.0077282867317,
-    "tp": 2995,
-    "fp": 203,
-    "fn": 409,
-    "precision": 0.9365228267667292,
-    "recall": 0.8798472385428907,
-    "f1": 0.9073008179339593
+    "stage4_rate": 90.62,
+    "mean_latency_ms": 1053.5,
+    "early_exits": 1028,
+    "early_exits_correct": 840,
+    "tp": 2870,
+    "fp": 205,
+    "tn": 7349,
+    "fn": 534,
+    "precision": 0.9333,
+    "precision_ci": [
+      0.9239,
+      0.9428
+    ],
+    "recall": 0.8431,
+    "recall_ci": [
+      0.8307,
+      0.8553
+    ],
+    "f1": 0.8859,
+    "f1_ci": [
+      0.8778,
+      0.894
+    ],
+    "accuracy": 0.9326,
+    "fpr": 0.0271
   },
   {
-    "config": "Local-only (no Stage 4)",
-    "c_min": 1.01,
-    "stage4_rate": 86.69465230881548,
-    "mean_latency_ms": 996.6859542403727,
-    "tp": 3057,
-    "fp": 247,
-    "fn": 347,
-    "precision": 0.9252421307506054,
-    "recall": 0.8980611045828437,
-    "f1": 0.9114490161001788
+    "config": "gated c_min=1.00",
+    "c_min": 1.0,
+    "stage4_rate": 98.83,
+    "mean_latency_ms": 1150.2,
+    "early_exits": 128,
+    "early_exits_correct": 128,
+    "tp": 2852,
+    "fp": 18,
+    "tn": 7536,
+    "fn": 552,
+    "precision": 0.9937,
+    "precision_ci": [
+      0.9906,
+      0.9962
+    ],
+    "recall": 0.8378,
+    "recall_ci": [
+      0.8248,
+      0.8503
+    ],
+    "f1": 0.9091,
+    "f1_ci": [
+      0.9016,
+      0.9166
+    ],
+    "accuracy": 0.948,
+    "fpr": 0.0024
+  },
+  {
+    "config": "judge only (no local override)",
+    "c_min": null,
+    "stage4_rate": 100.0,
+    "mean_latency_ms": 1163.7,
+    "early_exits": 0,
+    "early_exits_correct": 0,
+    "tp": 2852,
+    "fp": 18,
+    "tn": 7536,
+    "fn": 552,
+    "precision": 0.9937,
+    "precision_ci": [
+      0.9906,
+      0.9962
+    ],
+    "recall": 0.8378,
+    "recall_ci": [
+      0.8248,
+      0.8503
+    ],
+    "f1": 0.9091,
+    "f1_ci": [
+      0.9016,
+      0.9166
+    ],
+    "accuracy": 0.948,
+    "fpr": 0.0024
+  },
+  {
+    "config": "local only (judge never called)",
+    "c_min": null,
+    "stage4_rate": 0.0,
+    "mean_latency_ms": 28.7,
+    "early_exits": 1458,
+    "early_exits_correct": 1226,
+    "tp": 1226,
+    "fp": 232,
+    "tn": 7322,
+    "fn": 2178,
+    "precision": 0.8409,
+    "precision_ci": [
+      0.821,
+      0.8593
+    ],
+    "recall": 0.3602,
+    "recall_ci": [
+      0.3442,
+      0.3775
+    ],
+    "f1": 0.5043,
+    "f1_ci": [
+      0.4869,
+      0.5221
+    ],
+    "accuracy": 0.7801,
+    "fpr": 0.0307
   }
 ]

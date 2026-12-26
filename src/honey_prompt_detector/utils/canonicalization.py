@@ -34,9 +34,11 @@ HOMOGLYPH_MAP: Dict[str, str] = {
     "о": "o",
     "р": "p",
     "с": "c",
+    "\u0455": "s",  # Cyrillic dze
     "у": "y",
     "х": "x",
     # Cyrillic lookalikes (uppercase)
+    "\u0405": "S",  # Cyrillic dze
     "А": "A",
     "В": "B",
     "Е": "E",

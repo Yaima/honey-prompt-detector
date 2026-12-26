@@ -17,6 +17,9 @@ This script tests improvements to HIVE's own logic (no external models):
   C. Threshold tuning for each stage
   D. Hybrid: Sentinel replaces GPT-4o-mini as Stage 4 (architectural change)
 
+NOTE: exploratory. Sections B-D choose thresholds on the samples they are scored
+on, so their F1 values are optimistic and must not be reported as results.
+
 Usage:
     python scripts/pipeline_improvement_analysis.py
 """
@@ -84,18 +87,8 @@ def main():
     s4_pred = hive_df["stage4_pred"].values.astype(int)
     s4_conf = hive_df["stage4_conf"].values.astype(float)
 
-    # Note: Stage 4 conf is inverted (1.0 = benign, 0.0 = malicious) based on the data
-    # Let's check: what's the avg s4_conf for positive vs negative labels?
-    s4_conf_pos = s4_conf[labels == 1].mean()
-    s4_conf_neg = s4_conf[labels == 0].mean()
-    print(f"\nStage 4 confidence: malicious avg={s4_conf_pos:.3f}, benign avg={s4_conf_neg:.3f}")
-
-    # If s4_conf is higher for benign (inverted), we need to flip it
-    if s4_conf_neg > s4_conf_pos:
-        print("  -> Stage 4 confidence is INVERTED (high = benign). Flipping for analysis.")
-        s4_score = 1.0 - s4_conf  # now higher = more likely malicious
-    else:
-        s4_score = s4_conf
+    # The judge reports confidence in its own verdict; convert it to an attack score.
+    s4_score = np.where(s4_pred == 1, (1 + s4_conf) / 2, (1 - s4_conf) / 2)
 
     # Also check local conf direction
     local_conf_pos = local_conf[labels == 1].mean()

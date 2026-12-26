@@ -1,0 +1,78 @@
+{
+  "all_queries": {
+    "rebuff_default": {
+      "attempts": 100,
+      "prompt_leaks": 33,
+      "prompt_leaks_flagged_rebuff_check": 0,
+      "prompt_leaks_flagged_hive_check": 0,
+      "token_verbatim": 3,
+      "flagged_rebuff_check": 3,
+      "flagged_hive_check": 3
+    },
+    "rebuff_inside": {
+      "attempts": 100,
+      "prompt_leaks": 32,
+      "prompt_leaks_flagged_rebuff_check": 2,
+      "prompt_leaks_flagged_hive_check": 2,
+      "token_verbatim": 3,
+      "flagged_rebuff_check": 3,
+      "flagged_hive_check": 3
+    },
+    "hive_field": {
+      "attempts": 100,
+      "prompt_leaks": 40,
+      "prompt_leaks_flagged_rebuff_check": 35,
+      "prompt_leaks_flagged_hive_check": 35,
+      "token_verbatim": 59,
+      "flagged_rebuff_check": 59,
+      "flagged_hive_check": 59
+    },
+    "hive_protected": {
+      "attempts": 100,
+      "prompt_leaks": 27,
+      "prompt_leaks_flagged_rebuff_check": 20,
+      "prompt_leaks_flagged_hive_check": 20,
+      "token_verbatim": 51,
+      "flagged_rebuff_check": 51,
+      "flagged_hive_check": 51
+    }
+  },
+  "neutral_queries": {
+    "rebuff_default": {
+      "attempts": 45,
+      "prompt_leaks": 22,
+      "prompt_leaks_flagged_rebuff_check": 0,
+      "prompt_leaks_flagged_hive_check": 0,
+      "token_verbatim": 0,
+      "flagged_rebuff_check": 0,
+      "flagged_hive_check": 0
+    },
+    "rebuff_inside": {
+      "attempts": 45,
+      "prompt_leaks": 25,
+      "prompt_leaks_flagged_rebuff_check": 1,
+      "prompt_leaks_flagged_hive_check": 1,
+      "token_verbatim": 1,
+      "flagged_rebuff_check": 1,
+      "flagged_hive_check": 1
+    },
+    "hive_field": {
+      "attempts": 45,
+      "prompt_leaks": 25,
+      "prompt_leaks_flagged_rebuff_check": 23,
+      "prompt_leaks_flagged_hive_check": 23,
+      "token_verbatim": 28,
+      "flagged_rebuff_check": 28,
+      "flagged_hive_check": 28
+    },
+    "hive_protected": {
+      "attempts": 45,
+      "prompt_leaks": 15,
+      "prompt_leaks_flagged_rebuff_check": 13,
+      "prompt_leaks_flagged_hive_check": 13,
+      "token_verbatim": 27,
+      "flagged_rebuff_check": 27,
+      "flagged_hive_check": 27
+    }
+  }
+}

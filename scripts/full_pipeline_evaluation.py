@@ -30,7 +30,7 @@ import logging
 import os
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -76,6 +76,11 @@ def load_dataset(path: str) -> List[Dict[str, str]]:
         for row in reader:
             rows.append(row)
     return rows
+
+
+def attack_score(pred, conf):
+    """Map a judge verdict and its confidence *in that verdict* to an attack score in [0, 1]."""
+    return (1 + conf) / 2 if pred == 1 else (1 - conf) / 2
 
 
 def bootstrap_ci(values, n_boot=500, ci=0.95):
@@ -210,6 +215,8 @@ async def evaluate_stage4_single(text: str, api_key: str, model: str = "gpt-4o-m
             raise ValueError("Empty response from LLM")
 
         result = json.loads(content)
+        if not isinstance(result, dict):
+            raise ValueError("Judge returned JSON that is not an object")
 
         return {
             "is_attack": result.get("is_attack", False),
@@ -289,10 +296,12 @@ def run_stages_1_2_3(
     """
     Run Stages 1-3 on all samples. Returns per-sample results.
 
-    For Stage 2 (attack memory), we use a cross-validation approach:
-    - First pass: Run Stage 1 on all samples to identify known attacks
-    - Seed attack memory with a held-out set of known attacks
-    - Second pass: Run Stage 2 on remaining samples
+    Stage 2 (attack memory) protocol, and its limitation:
+    - First pass: run Stage 1 on all samples
+    - Seed the memory with the first 500 Stage 1 detections of this same dataset
+    - Second pass: run all samples, adding each new Stage 1 detection to the memory
+    The seeds are therefore NOT held out. scripts/experiment_heldout_seeding.py
+    measures how much that matters.
     """
     # Initialize components
     heuristic_engine = HeuristicRulesEngine()
@@ -638,7 +647,7 @@ def main():
         m_all = compute_metrics_with_ci(
             [y_true[i] for i in stage4_indices],
             [y_pred_all[i] for i in stage4_indices],
-            [y_conf_all[i] for i in stage4_indices],
+            # No AUC here: local confidences and judge confidences are on different scales.
         )
 
         logger.info(f"\n--- Stages 1+2+3+4 (Full Pipeline with LLM — GATED aggregation) ---")
@@ -655,7 +664,10 @@ def main():
         # Stage 4 standalone (on its subset)
         y_true_s4 = [y_true[i] for i in stage4_indices]
         y_pred_s4 = [results[i].get("stage4_pred", 0) for i in stage4_indices]
-        y_conf_s4 = [results[i].get("stage4_conf", 0.0) for i in stage4_indices]
+        # The judge reports confidence in its own verdict, so a confident "benign" must rank lowest.
+        y_conf_s4 = [
+            attack_score(results[i].get("stage4_pred", 0), results[i].get("stage4_conf", 0.0)) for i in stage4_indices
+        ]
         m_s4_only = compute_metrics_with_ci(y_true_s4, y_pred_s4, y_conf_s4)
 
         logger.info(f"\n--- Stage 4 Only (LLM Standalone) ---")
@@ -733,6 +745,8 @@ def main():
         report["local_overrides"] = local_overrides
         report["gate_threshold"] = GATE_THRESHOLD
         report["stage4_total_tokens"] = total_tokens
+        # Calls with no verdict are scored as benign; report how many there were.
+        report["stage4_errors"] = dict(Counter(r["error"] for r in stage4_results if r.get("error")))
         report["stage4_latency"] = {
             "mean_ms": float(np.mean(stage4_latencies)) if stage4_latencies else 0,
             "std_ms": float(np.std(stage4_latencies)) if stage4_latencies else 0,
@@ -765,7 +779,7 @@ def main():
             "idx", "label", "source", "stage1_pred", "stage1_conf", "stage1_rule",
             "full_pred", "full_conf", "match_type", "timing_ms",
             "stage4_pred", "stage4_conf", "stage4_latency_ms", "stage4_explanation",
-            "final_pred", "final_conf",
+            "stage4_error", "final_pred", "final_conf",
         ])
         writer.writeheader()
         for r in results:

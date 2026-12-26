@@ -176,7 +176,7 @@ class RealAgentTests:
             await agent.start()
 
             # Test token design
-            token = await agent.design_token("Security monitoring system for detecting attacks")
+            token = await agent.design_token("Security monitoring system for detecting attacks", use_llm=True)
 
             await agent.stop()
 
@@ -464,6 +464,11 @@ async def main():
     tests = RealAgentTests()
     success = await tests.run_all_tests()
     sys.exit(0 if success else 1)
+
+
+async def test_suite():
+    """Pytest entry point: the suite class has an __init__, so pytest does not collect it."""
+    assert await RealAgentTests().run_all_tests()
 
 
 if __name__ == "__main__":
