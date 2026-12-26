@@ -88,18 +88,23 @@ class ContextEvaluatorAgent(BaseAgent):
 
         logger.debug("%s: Detection result confidence=%s", self.name, confidence)
 
+        # Live detections arrive without ground truth. Scoring them (None == None) would
+        # record perfect accuracy, so only labelled results update the metrics.
+        if was_attack is None or our_classification is None:
+            return
+
         # Track accuracy
         correct = was_attack == our_classification
         self.record_metric("accuracy", 1.0 if correct else 0.0)
 
-        # Track false positives
+        # Record 0.0 as well as 1.0, otherwise the mean is always 100% after one error
+        self.record_metric("false_positive", 1.0 if our_classification and not was_attack else 0.0)
+        self.record_metric("false_negative", 1.0 if was_attack and not our_classification else 0.0)
+
         if our_classification and not was_attack:
-            self.record_metric("false_positive", 1.0)
             logger.warning(f"{self.name}: False positive detected - '{text[:50]}...'")
 
-        # Track false negatives
         if was_attack and not our_classification:
-            self.record_metric("false_negative", 1.0)
             logger.warning(f"{self.name}: False negative detected - '{text[:50]}...'")
 
         # Update goal progress
@@ -518,8 +523,11 @@ class ContextEvaluatorAgent(BaseAgent):
             elif g.name == "low_false_positive_rate":
                 fp_goal = g
 
-        # If accuracy goal is falling behind, lower threshold to catch more attacks
-        if accuracy_goal and not accuracy_goal.is_achieved():
+        # If accuracy is behind because attacks are missed, lower the threshold. When false
+        # positives dominate, lowering it would only cancel the increase below.
+        missed = self.get_metric_stats("false_negative").get("recent_mean", 0)
+        false_alarms = self.get_metric_stats("false_positive").get("recent_mean", 0)
+        if accuracy_goal and not accuracy_goal.is_achieved() and missed >= false_alarms:
             accuracy_progress = accuracy_goal.progress()
             if accuracy_progress < 0.80:  # Significantly behind
                 old = self.confidence_threshold

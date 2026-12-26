@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it."
+title: "HIVE: Layered Prompt-Injection Detection with Honey Tokens, Heuristics, and a Model Judge"
+type: software
+authors:
+  - family-names: Valdivia
+    given-names: Yaima
+    affiliation: "Georgia Institute of Technology"
+  - family-names: Madisetti
+    given-names: "Vijay K."
+    affiliation: "Georgia Institute of Technology"
+repository-code: "https://github.com/yaima/honey-prompt-detector"
+license: MIT
+# Add "doi:" and "version:" here once a release has been archived. Do not fill them in before that.

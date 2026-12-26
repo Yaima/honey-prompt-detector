@@ -12,7 +12,7 @@ Compares:
 - Full pipeline (Stage 1 + Stage 3 token matching)
 - Existing baselines (KeywordBaseline, HeuristicBaseline)
 
-On the unified dataset (34,718 samples) with:
+On the unified dataset (10,958 samples) with:
 - Per-detector evaluation with metrics
 - ROC/PR curves with AUC annotation
 - Per-source breakdown

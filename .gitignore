@@ -67,3 +67,4 @@ logs/
 
 # Claude
 .claude/
+scripts/third_party/_rebuff_cache/

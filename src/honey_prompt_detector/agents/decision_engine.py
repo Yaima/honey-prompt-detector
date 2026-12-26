@@ -287,7 +287,19 @@ class DecisionEngine:
             else:
                 score += factor.weight * 0.5  # Neutral
 
-        return score / total_weight
+        score /= total_weight
+
+        # The score above is the same for every option, so on its own the free "no_change"
+        # would always win. Raising the threshold helps when false positives dominate,
+        # lowering it when false negatives do. Both factors are stored as 1 - rate.
+        if "false_positive_rate" in factors and "false_negative_rate" in factors:
+            fp_excess = factors["false_negative_rate"].value - factors["false_positive_rate"].value
+            if option == "increase_threshold":
+                score += fp_excess
+            elif option == "decrease_threshold":
+                score -= fp_excess
+
+        return score
 
     def _estimate_cost(self, option: str) -> float:
         """Estimate cost of an action"""
