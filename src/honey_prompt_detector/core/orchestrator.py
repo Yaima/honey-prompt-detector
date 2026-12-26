@@ -5,8 +5,6 @@ import logging
 import uuid
 from typing import Any, Dict, List
 
-from src.honey_prompt_detector.core.self_tuner import EnhancedSelfTuner
-
 from ..agents.base_agent import MessageBus
 from ..agents.context_evaluator_agent import ContextEvaluatorAgent
 from ..agents.environment_agent import EnvironmentAgent
@@ -20,6 +18,7 @@ from ..core.attack_memory import AttackMemory
 from ..core.detector import Detector
 from ..core.events import FinalDetectionEvent, TextReceivedEvent, TokenRotationRequestEvent
 from ..core.honey_prompt import HoneyPrompt
+from ..core.self_tuner import EnhancedSelfTuner
 
 logger = logging.getLogger("honey_prompt")
 
@@ -129,11 +128,12 @@ class Orchestrator:
             context_window_size=self.config.context_window_size,
             source="input",
         )
+        history_start = len(self.message_bus.message_history)
         self.message_bus.publish_event(event)
 
         # Await FinalDetectionEvent from whichever agent resolves first
         final_msg = await self.message_bus.await_event(
-            "FinalDetectionEvent", request_id, timeout=5.0
+            "FinalDetectionEvent", request_id, timeout=5.0, since=history_start
         )
 
         if final_msg:
