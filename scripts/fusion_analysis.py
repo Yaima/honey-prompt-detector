@@ -10,7 +10,7 @@ Strategies tested:
   2. AND (flag if both detect)          — maximizes precision
   3. Sentinel-as-Stage4 (replace GPT-4o-mini with Sentinel)
   4. Majority vote (HIVE local + Sentinel + HIVE-Stage4)
-  5. Confidence-weighted (average confidences, sweep thresholds)
+  5. Triple majority with ProtectAI
 
 Requirements:
     pip install pandas scikit-learn numpy
@@ -19,7 +19,7 @@ Usage:
     python scripts/fusion_analysis.py
 
 Expects these files in results/:
-    - full_pipeline_per_sample.csv  (HIVE)
+    - full_pipeline_per_sample_gpt-4o-mini.csv  (HIVE)
     - sentinel_per_sample.csv       (Sentinel)
     - baseline_protectai_per_sample.csv (ProtectAI, optional)
 """
@@ -40,7 +40,7 @@ RESULTS_DIR = PROJECT_ROOT / "results"
 
 def load_hive_results():
     """Load HIVE full pipeline per-sample results."""
-    path = RESULTS_DIR / "full_pipeline_per_sample.csv"
+    path = RESULTS_DIR / "full_pipeline_per_sample_gpt-4o-mini.csv"
     df = pd.read_csv(path)
     print(f"HIVE: {len(df)} samples loaded")
     print(f"  Columns: {list(df.columns)}")
@@ -115,16 +115,18 @@ def main():
     labels = hive_df["label"].values[:n].astype(int)
 
     # HIVE predictions
-    hive_full_pred = hive_df["full_pred"].values[:n].astype(int)
-    hive_full_conf = hive_df["full_conf"].values[:n].astype(float)
+    # Gated pipeline (Stages 1-4). It has no single calibrated score, so no AUC.
+    hive_full_pred = hive_df["final_pred"].values[:n].astype(int)
 
-    # HIVE local-only (stages 1-3)
-    hive_local_pred = hive_df["stage1_pred"].values[:n].astype(int)
-    hive_local_conf = hive_df["stage1_conf"].values[:n].astype(float)
+    # HIVE local-only. In the CSV, "full_*" means Stages 1-3.
+    hive_local_pred = hive_df["full_pred"].values[:n].astype(int)
+    hive_local_conf = hive_df["full_conf"].values[:n].astype(float)
 
     # HIVE Stage 4 alone
     hive_s4_pred = hive_df["stage4_pred"].values[:n].astype(int)
-    hive_s4_conf = hive_df["stage4_conf"].values[:n].astype(float)
+    raw = hive_df["stage4_conf"].values[:n].astype(float)
+    # The judge reports confidence in its own verdict; convert it to an attack score.
+    hive_s4_conf = np.where(hive_s4_pred == 1, (1 + raw) / 2, (1 - raw) / 2)
 
     # Sentinel predictions
     sentinel_pred = sentinel_df["sentinel_pred"].values[:n].astype(int)
@@ -143,7 +145,7 @@ def main():
     print("=" * 60)
 
     baselines = {
-        "HIVE Full Pipeline (1+2+3+4)": (hive_full_pred, hive_full_conf),
+        "HIVE Full Pipeline (1+2+3+4)": (hive_full_pred, None),
         "HIVE Local Only (1+2+3)": (hive_local_pred, hive_local_conf),
         "HIVE Stage 4 Alone": (hive_s4_pred, hive_s4_conf),
         "Sentinel": (sentinel_pred, sentinel_conf),
@@ -195,13 +197,11 @@ def main():
 
     # Strategy 1: OR (flag if either HIVE-full OR Sentinel detects)
     or_pred = ((hive_full_pred == 1) | (sentinel_pred == 1)).astype(int)
-    or_conf = np.maximum(hive_full_conf, sentinel_conf)
-    strategies["1. OR (HIVE-full | Sentinel)"] = compute_metrics(labels, or_pred, or_conf)
+    strategies["1. OR (HIVE-full | Sentinel)"] = compute_metrics(labels, or_pred)
 
     # Strategy 2: AND (flag if both detect)
     and_pred = ((hive_full_pred == 1) & (sentinel_pred == 1)).astype(int)
-    and_conf = np.minimum(hive_full_conf, sentinel_conf)
-    strategies["2. AND (HIVE-full & Sentinel)"] = compute_metrics(labels, and_pred, and_conf)
+    strategies["2. AND (HIVE-full & Sentinel)"] = compute_metrics(labels, and_pred)
 
     # Strategy 3: Sentinel-as-Stage4 (HIVE local stages 1-3 OR Sentinel)
     # This replaces GPT-4o-mini with Sentinel
@@ -219,43 +219,14 @@ def main():
     avg_conf = (hive_local_conf + sentinel_conf + hive_s4_conf) / 3
     strategies["5. Majority vote (local + Sentinel + S4)"] = compute_metrics(labels, maj_pred, avg_conf)
 
-    # Strategy 6: Sentinel primary + HIVE-local boost
-    # Use Sentinel as primary, but also flag anything HIVE local catches
-    s_plus_local = ((sentinel_pred == 1) | (hive_local_pred == 1)).astype(int)
-    strategies["6. Sentinel | HIVE-local"] = compute_metrics(labels, s_plus_local)
-
-    # Strategy 7: Confidence-weighted average, sweep thresholds
-    avg_conf_hs = (hive_full_conf + sentinel_conf) / 2.0
-    best_thresh_f1 = 0
-    best_thresh = 0.5
-    for t in np.arange(0.30, 0.70, 0.01):
-        t_pred = (avg_conf_hs >= t).astype(int)
-        t_f1 = f1_score(labels, t_pred, zero_division=0)
-        if t_f1 > best_thresh_f1:
-            best_thresh_f1 = t_f1
-            best_thresh = t
-    opt_pred = (avg_conf_hs >= best_thresh).astype(int)
-    strategies[f"7. Avg confidence, τ={best_thresh:.2f}"] = compute_metrics(labels, opt_pred, avg_conf_hs)
-
-    # Strategy 8: Weighted confidence (Sentinel 0.6, HIVE 0.4)
-    weighted_conf = 0.6 * sentinel_conf + 0.4 * hive_full_conf
-    best_wt_f1 = 0
-    best_wt = 0.5
-    for t in np.arange(0.30, 0.70, 0.01):
-        t_pred = (weighted_conf >= t).astype(int)
-        t_f1 = f1_score(labels, t_pred, zero_division=0)
-        if t_f1 > best_wt_f1:
-            best_wt_f1 = t_f1
-            best_wt = t
-    wt_pred = (weighted_conf >= best_wt).astype(int)
-    strategies[f"8. Weighted (0.6*Sentinel + 0.4*HIVE), τ={best_wt:.2f}"] = compute_metrics(labels, wt_pred, weighted_conf)
+    # Threshold-tuned score averages were removed: they picked the threshold on the
+    # same samples they were scored on, which overstates F1.
 
     if protectai_df is not None:
-        # Strategy 9: Triple ensemble (Sentinel + ProtectAI + HIVE-full majority)
+        # Strategy 6: Triple ensemble (Sentinel + ProtectAI + HIVE-full majority)
         triple_votes = sentinel_pred + protectai_pred + hive_full_pred
         triple_pred = (triple_votes >= 2).astype(int)
-        triple_conf = (sentinel_conf + protectai_conf + hive_full_conf) / 3
-        strategies["9. Triple majority (Sentinel+ProtectAI+HIVE)"] = compute_metrics(labels, triple_pred, triple_conf)
+        strategies["6. Triple majority (Sentinel+ProtectAI+HIVE)"] = compute_metrics(labels, triple_pred)
 
     for name, m in strategies.items():
         print_metrics(name, m)

@@ -335,7 +335,7 @@ KEY OBSERVATIONS
    - HeuristicRulesEngine: Precision=0.8359, Recall=0.2979
    - KeywordBaseline: Precision=0.9928, Recall=0.1213
    - KeywordBaseline has higher precision but much lower recall
-   - HeuristicRulesEngine balances both metrics better
+   - KeywordBaseline ranks better overall: higher AUC and higher TPR at 1% FPR
 
 3. ROC CURVES (AUC)
    - HeuristicRulesEngine: 0.6358
@@ -343,8 +343,7 @@ KEY OBSERVATIONS
    - HeuristicBaseline: 0.6349
 
 4. CONFIDENCE INTERVALS
-   - All detectors show stable performance across bootstrap resampling
-   - Confidence intervals indicate reliable estimates with large dataset
+   - Intervals cover sampling error on this dataset only, not transfer to other data
 
 5. LOW-FPR OPERATING POINTS
    - At 1% FPR operating point:

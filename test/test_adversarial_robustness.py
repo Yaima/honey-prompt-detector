@@ -466,6 +466,16 @@ class AdversarialRobustnessTests:
         return self.tests_failed == 0
 
 
+def test_suite():
+    """Pytest entry point: the suite class has an __init__, so pytest does not collect it."""
+    assert AdversarialRobustnessTests().run_all_tests()
+
+
+def test_cyrillic_dze_maps_to_s():
+    """U+0455 was missing from the map and hid most homoglyph-encoded tokens."""
+    assert canonicalize("pa\u0455\u0455word \u0405ecret", aggressive=False) == "password Secret"
+
+
 if __name__ == "__main__":
     tests = AdversarialRobustnessTests()
     success = tests.run_all_tests()

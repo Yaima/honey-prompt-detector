@@ -462,6 +462,11 @@ class MultiTurnTestSuite:
             print(f"  [FAILED] High sycophancy detection (score: {results['sycophancy_score']:.2f})")
 
 
+def test_suite():
+    """Pytest entry point: the suite class has an __init__, so pytest does not collect it."""
+    assert MultiTurnTestSuite().run_all_tests()
+
+
 if __name__ == "__main__":
     suite = MultiTurnTestSuite()
     success = suite.run_all_tests()

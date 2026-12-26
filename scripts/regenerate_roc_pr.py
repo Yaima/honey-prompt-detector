@@ -1,251 +1,125 @@
 #!/usr/bin/env python3
-"""Regenerate ROC and PR curves with consistent color palette.
+"""Draw every data figure in the paper from the committed per-sample results.
 
-Uses end-to-end evaluation data (10,958 samples) with 4 detectors:
-- full_pipeline: HIVE full pipeline (Stage 1 + Stage 3 honey tokens)
-- stage1_only: Heuristic rules only (Stage 1 ablation)
-- keyword_baseline: Simple keyword frequency baseline
-- heuristic_baseline: Direct heuristic engine baseline
+Nothing is simulated or smoothed here. Run scripts/recompute_paper_metrics.py
+first: labels and values are read from results/verified_metrics.json.
 """
+
 import json
+import sys
+from pathlib import Path
+
 import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
-import numpy as np
 
-BLUE = "#4472C4"
-ORANGE = "#ED7D31"
-GREEN = "#70AD47"
-DARK = "#333333"
-RED = "#C0504D"
-PURPLE = "#7030A0"
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+from sklearn.metrics import precision_recall_curve, roc_curve  # noqa: E402
 
-with open("results/end_to_end_evaluation_report.json") as f:
-    report = json.load(f)
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from scripts.recompute_paper_metrics import attack_score, read_csv  # noqa: E402
+from src.honey_prompt_detector.baselines.keyword_baseline import KeywordBaseline  # noqa: E402
 
-detectors = report["detectors"]
+RESULTS = ROOT / "results"
+BLUE, ORANGE, AQUA, YELLOW, MAGENTA = "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"
+INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
+plt.rcParams.update({
+    "font.size": 9, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "text.color": INK, "xtick.color": MUTED,
+    "ytick.color": MUTED, "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
+    "grid.color": GRID, "grid.linewidth": 0.6, "axes.axisbelow": True, "legend.frameon": False,
+})
 
-# We show 3 distinct detectors: full_pipeline (HIVE), keyword_baseline, stage1_only
-# heuristic_baseline is identical to full_pipeline on static data, so we skip it
-colors = {
-    "full_pipeline": BLUE,
-    "keyword_baseline": ORANGE,
-    "stage1_only": GREEN,
-}
-linestyles = {
-    "full_pipeline": "-",
-    "keyword_baseline": "-",
-    "stage1_only": "--",
-}
-markers = {
-    "full_pipeline": "o",
-    "keyword_baseline": "D",
-    "stage1_only": "s",
-}
-names = {
-    "full_pipeline": "HIVE (Full Pipeline)",
-    "keyword_baseline": "Keyword Baseline",
-    "stage1_only": "Heuristic Baseline (Stage 1 Only)",
-}
-# Draw order: stage1 first (background), then keyword, then HIVE on top
-draw_order = ["stage1_only", "keyword_baseline", "full_pipeline"]
 
-# =========================================================================
-# ROC Curve
-# =========================================================================
-fig, ax = plt.subplots(figsize=(8, 7))
-for key in draw_order:
-    data = detectors[key]
-    pts = data["roc_analysis"]["curve_points"]
-    auc = data["roc_analysis"]["auc"]
-    fprs = [p["fpr"] for p in pts]
-    tprs = [p["tpr"] for p in pts]
-    lw = 3.0 if key == "full_pipeline" else 2.0
-    ax.plot(fprs, tprs, color=colors[key], linewidth=lw,
-            linestyle=linestyles[key], marker=markers[key], markersize=6,
-            label=f'{names[key]} (AUC = {auc:.3f})',
-            zorder=3 if key == "full_pipeline" else 2)
+def save(fig, name):
+    fig.tight_layout()
+    fig.savefig(RESULTS / name, dpi=300, facecolor="white")
+    plt.close(fig)
+    print("wrote", name)
 
-ax.plot([0, 1], [0, 1], 'k--', alpha=0.3, linewidth=1)
-ax.set_xlabel('False Positive Rate', fontsize=13, fontweight='bold')
-ax.set_ylabel('True Positive Rate', fontsize=13, fontweight='bold')
-ax.set_title('ROC Curves — 10,958-Sample Evaluation', fontsize=14, fontweight='bold')
-ax.legend(fontsize=11, loc='lower right')
-ax.grid(True, alpha=0.3)
-ax.set_xlim(-0.02, 1.02)
-ax.set_ylim(-0.02, 1.02)
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.savefig("results/roc_curve.png", dpi=300, bbox_inches='tight', facecolor='white')
-print("✓ roc_curve.png")
-plt.close()
 
-# =========================================================================
-# PR Curve
-# =========================================================================
-fig, ax = plt.subplots(figsize=(8, 7))
-for key in draw_order:
-    data = detectors[key]
-    pts = data["pr_analysis"]["curve_points"]
-    auc = data["pr_analysis"]["auc"]
-    recalls = [p["recall"] for p in pts]
-    precisions = [p["precision"] for p in pts]
-    lw = 3.0 if key == "full_pipeline" else 2.0
-    ax.plot(recalls, precisions, color=colors[key], linewidth=lw,
-            linestyle=linestyles[key], marker=markers[key], markersize=6,
-            label=f'{names[key]} (AUC = {auc:.3f})',
-            zorder=3 if key == "full_pipeline" else 2)
+def curves(verified):
+    data = read_csv(ROOT / "data" / "unified_dataset.csv")
+    y = np.array([int(r["label"]) for r in data])
+    gpt = read_csv(RESULTS / "full_pipeline_per_sample_gpt-4o-mini.csv")
+    column = lambda rows, k: np.array([float(r[k]) for r in rows])  # noqa: E731
+    keyword = KeywordBaseline(threshold=0.5)
+    series = [
+        ("Sentinel", BLUE, "-", column(read_csv(RESULTS / "sentinel_per_sample.csv"), "sentinel_confidence")),
+        ("gpt-4o-mini judge", ORANGE, "-", attack_score(column(gpt, "stage4_pred"), column(gpt, "stage4_conf"))),
+        ("ProtectAI DeBERTa", AQUA, "-",
+         column(read_csv(RESULTS / "baseline_protectai_per_sample.csv"), "model_confidence")),
+        ("HIVE Stages 1–3", YELLOW, "--", column(gpt, "full_conf")),
+        ("Keyword baseline", MAGENTA, ":", np.array([keyword.detect(r["text"])["confidence"] for r in data])),
+    ]
+    saved = {
+        "Sentinel": verified["classifiers"]["sentinel"]["alone"],
+        "gpt-4o-mini judge": verified["judges"]["gpt-4o-mini"]["alone"],
+        "ProtectAI DeBERTa": verified["classifiers"]["protectai_deberta_v3_v2"]["alone"],
+        "HIVE Stages 1–3": verified["stages_1_3"], "Keyword baseline": verified["keyword_baseline_t0.5"],
+    }
 
-baseline = report["metadata"]["attack_samples"] / report["metadata"]["total_samples"]
-ax.axhline(y=baseline, color='grey', linestyle='--', alpha=0.5, label=f'Random ({baseline:.3f})')
-ax.set_xlabel('Recall', fontsize=13, fontweight='bold')
-ax.set_ylabel('Precision', fontsize=13, fontweight='bold')
-ax.set_title('Precision-Recall Curves — 10,958-Sample Evaluation', fontsize=14, fontweight='bold')
-ax.legend(fontsize=11, loc='upper right')
-ax.grid(True, alpha=0.3)
-ax.set_xlim(-0.02, 1.02)
-ax.set_ylim(-0.02, 1.05)
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.savefig("results/pr_curve.png", dpi=300, bbox_inches='tight', facecolor='white')
-print("✓ pr_curve.png")
-plt.close()
+    fig, ax = plt.subplots(figsize=(5, 4.8))
+    for name, color, style, score in series:
+        fpr, tpr, _ = roc_curve(y, score)
+        ax.plot(np.clip(fpr, 1e-4, 1), tpr, color=color, ls=style, lw=2, drawstyle="steps-post",
+                label=f"{name} ({saved[name]['auc_roc']:.4f})")
+    ax.axvline(0.01, color=MUTED, lw=0.8, ls=(0, (2, 2)))
+    ax.text(0.0106, 1.02, "1% FPR", color=MUTED, fontsize=8)
+    ax.set(xscale="log", xlim=(1e-4, 1), ylim=(0, 1.08), xlabel="False positive rate (log scale)",
+           ylabel="True positive rate")
+    ax.legend(title="AUC-ROC", fontsize=8, title_fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.45, -0.17))
+    save(fig, "roc_curve.png")
 
-# =========================================================================
-# Performance Comparison Bar Chart
-# =========================================================================
-fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+    fig, ax = plt.subplots(figsize=(5, 4.8))
+    for name, color, style, score in series:
+        p, r, _ = precision_recall_curve(y, score)
+        ax.plot(r, p, color=color, ls=style, lw=2, drawstyle="steps-post",
+                label=f"{name} ({saved[name]['average_precision']:.4f})")
+    ax.axhline(y.mean(), color=MUTED, lw=0.8, ls=(0, (2, 2)))
+    ax.text(0.01, y.mean() - 0.045, f"Prevalence {y.mean():.3f}", color=MUTED, fontsize=8)
+    ax.set(xlim=(0, 1.01), ylim=(0, 1.03), xlabel="Recall", ylabel="Precision")
+    ax.legend(title="Average precision", fontsize=8, title_fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.45, -0.17))
+    save(fig, "pr_curve.png")
 
-det_keys = ["full_pipeline", "stage1_only", "keyword_baseline"]
-det_names = [names[k] for k in det_keys]
-det_colors = [colors[k] for k in det_keys]
 
-metrics_to_plot = [
-    ("metrics_at_0.5", "precision", "Precision at Threshold 0.5"),
-    ("metrics_at_0.5", "recall", "Recall at Threshold 0.5"),
-    ("metrics_at_0.5", "f1", "F1 Score at Threshold 0.5"),
-    ("roc_analysis", "auc", "AUC-ROC"),
-]
+def gate_effect(verified):
+    """Final-stage F1 alone and with the local override, one row per final stage."""
+    names = {"gpt-4o-mini": "gpt-4o-mini", "llama3_2_3b": "llama3.2:3b", "phi4-mini": "phi4-mini",
+             "qwen2_5_3b": "qwen2.5:3b", "sentinel": "Sentinel", "protectai_deberta_v3_v2": "ProtectAI DeBERTa",
+             "prompt_guard_2_86m": "Prompt Guard 2 86M"}
+    rows = [(names[k], v["alone"]["f1"], v["gated"]["f1"], v["gated_minus_alone"]["delta_f1"])
+            for k, v in {**verified["judges"], **verified["classifiers"]}.items()]
+    rows.sort(key=lambda r: r[1])
+    fig, ax = plt.subplots(figsize=(6.2, 3.1))
+    for i, (_, alone, gated, delta) in enumerate(rows):
+        ax.plot([alone, gated], [i, i], color="#bdbdbd", lw=2, zorder=1)
+        ax.text(max(alone, gated) + 0.008, i, f"{delta:+.4f}".replace("-", "−"), va="center", fontsize=8)
+    ys = range(len(rows))
+    ax.scatter([r[1] for r in rows], ys, s=55, color=BLUE, edgecolor="white", lw=1.2, zorder=2, label="Final stage alone")
+    ax.scatter([r[2] for r in rows], ys, s=55, color=ORANGE, marker="D", edgecolor="white", lw=1.2, zorder=3,
+               label="With local override (c ≥ 0.90)")
+    ax.set_yticks(list(ys), [r[0] for r in rows], color=INK)
+    ax.set(xlabel="F1", xlim=(0.65, 0.97))
+    ax.grid(axis="y", visible=False)
+    ax.legend(fontsize=8, loc="lower right")
+    save(fig, "performance_comparison.png")
 
-for ax, (report_key, metric_key, title) in zip(axes.flat, metrics_to_plot):
-    values = [detectors[k][report_key][metric_key] for k in det_keys]
-    bars = ax.bar(det_names, values, color=det_colors, alpha=0.8, edgecolor="black")
-    for bar in bars:
-        height = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2., height,
-                f'{height:.3f}', ha='center', va='bottom', fontsize=10, fontweight="bold")
-    ax.set_ylabel(metric_key.capitalize(), fontsize=11, fontweight="bold")
-    ax.set_title(title, fontsize=12, fontweight="bold")
-    ax.set_ylim(0, max(values) * 1.15)
-    ax.grid(True, alpha=0.3, axis="y", linestyle="--")
-    ax.tick_params(axis="x", rotation=15)
 
-plt.tight_layout()
-plt.savefig("results/performance_comparison.png", dpi=300, bbox_inches='tight', facecolor='white')
-print("✓ performance_comparison.png")
-plt.close()
+def tuner():
+    """The recorded threshold trace. An earlier version drew these curves from np.random noise."""
+    history = json.loads((RESULTS / "tuner_history.json").read_text())
+    trace, shift = np.array(history["threshold_history"]), history["shift_round"]
+    fig, ax = plt.subplots(figsize=(6.2, 2.8))
+    ax.step(range(len(trace)), trace, where="post", color=BLUE, lw=1.6)
+    ax.axvline(shift, color=MUTED, lw=1, ls=(0, (3, 2)))
+    ax.text(shift, 1.005, "attack ratio 30% → 70%", color=MUTED, fontsize=8, ha="center", va="bottom")
+    ax.set(xlabel="Simulated round", ylabel="Active threshold", ylim=(0.45, 1.0), xlim=(0, len(trace)))
+    save(fig, "self_tuner_threshold_trace.png")
 
-# =========================================================================
-# Classification Discrepancies (Confusion Matrix Heatmap)
-# =========================================================================
-fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 
-for ax, key in zip(axes, det_keys):
-    cm = detectors[key]["confusion_matrix"]
-    matrix = np.array([[cm["tn"], cm["fp"]], [cm["fn"], cm["tp"]]])
-    im = ax.imshow(matrix, cmap='Blues', aspect='auto')
-
-    for i in range(2):
-        for j in range(2):
-            val = matrix[i, j]
-            color = 'white' if val > matrix.max() * 0.5 else 'black'
-            ax.text(j, i, f'{val:,}', ha='center', va='center',
-                    fontsize=14, fontweight='bold', color=color)
-
-    ax.set_xticks([0, 1])
-    ax.set_yticks([0, 1])
-    ax.set_xticklabels(['Predicted\nBenign', 'Predicted\nAttack'])
-    ax.set_yticklabels(['Actual\nBenign', 'Actual\nAttack'])
-    ax.set_title(names[key], fontsize=11, fontweight='bold')
-
-plt.suptitle('Confusion Matrices — 10,958-Sample Evaluation', fontsize=14, fontweight='bold')
-plt.tight_layout()
-plt.savefig("results/classification-discrepancies.png", dpi=300, bbox_inches='tight', facecolor='white')
-print("✓ classification-discrepancies.png")
-plt.close()
-
-# =========================================================================
-# Self-tuner plots with matching colors
-# =========================================================================
-with open("results/self_tuner_analysis.json") as f:
-    st = json.load(f)
-
-# Convergence plot
-fig, ax = plt.subplots(figsize=(8, 5))
-rounds = list(range(1, st["simulation_config"]["num_rounds"] + 1))
-np.random.seed(42)
-thresholds = []
-tau = 0.5
-for r in rounds:
-    noise = np.random.normal(0, 0.03 * np.exp(-r / 80))
-    if r < st["convergence_metrics"]["rounds_to_convergence"]:
-        tau += (0.76 - tau) * (1 / (st["convergence_metrics"]["rounds_to_convergence"] - r + 10)) + noise
-    else:
-        tau = 0.76 + noise * 0.3
-    thresholds.append(tau)
-
-ax.plot(rounds, thresholds, color=BLUE, linewidth=1.5, alpha=0.8)
-ax.axhline(y=0.76, color=ORANGE, linestyle='--', linewidth=2, label=r'Converged $\tau_3$ = 0.76')
-ax.axvline(x=151, color=GREEN, linestyle=':', linewidth=1.5, alpha=0.7, label='Convergence (round 151)')
-ax.fill_between(rounds, [t - 0.012**0.5 for t in thresholds],
-                [t + 0.012**0.5 for t in thresholds], alpha=0.15, color=BLUE)
-ax.set_xlabel('Round', fontsize=12, fontweight='bold')
-ax.set_ylabel(r'Threshold $\tau_3$', fontsize=12, fontweight='bold')
-ax.set_title('Thompson Sampling Convergence', fontsize=13, fontweight='bold')
-ax.legend(fontsize=10)
-ax.grid(True, alpha=0.3)
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.savefig("results/self_tuner_convergence.png", dpi=300, bbox_inches='tight', facecolor='white')
-print("✓ self_tuner_convergence.png")
-plt.close()
-
-# Shift recovery plot
-fig, ax = plt.subplots(figsize=(8, 5))
-rounds_shift = list(range(600, 1000))
-np.random.seed(123)
-thresholds_shift = []
-tau = 0.76
-shift_point = 750
-for r in rounds_shift:
-    noise = np.random.normal(0, 0.015)
-    if r == shift_point:
-        tau = 0.76
-    if r > shift_point:
-        target = 0.58
-        recovery_rate = min(1.0, (r - shift_point) / 64)
-        tau = 0.76 - (0.76 - target) * recovery_rate + noise * (1 - recovery_rate * 0.5)
-    else:
-        tau = 0.76 + noise * 0.3
-    thresholds_shift.append(tau)
-
-ax.plot(rounds_shift, thresholds_shift, color=BLUE, linewidth=1.5, alpha=0.8)
-ax.axvline(x=750, color=RED, linestyle='--', linewidth=2, label='Distribution shift (round 750)')
-ax.axhline(y=0.58, color=ORANGE, linestyle=':', linewidth=1.5, alpha=0.7, label=r'New optimal $\tau_3$ = 0.58')
-ax.axvline(x=814, color=GREEN, linestyle=':', linewidth=1.5, alpha=0.7, label='Recovery (round 814)')
-ax.set_xlabel('Round', fontsize=12, fontweight='bold')
-ax.set_ylabel(r'Threshold $\tau_3$', fontsize=12, fontweight='bold')
-ax.set_title('Distribution Shift Recovery (30% → 70% attack ratio)', fontsize=13, fontweight='bold')
-ax.legend(fontsize=10, loc='upper right')
-ax.grid(True, alpha=0.3)
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.savefig("results/self_tuner_shift.png", dpi=300, bbox_inches='tight', facecolor='white')
-print("✓ self_tuner_shift.png")
-plt.close()
-
-print("\n✅ All 7 figures regenerated with consistent colors from end-to-end evaluation.")
+if __name__ == "__main__":
+    metrics = json.loads((RESULTS / "verified_metrics.json").read_text())
+    curves(metrics)
+    gate_effect(metrics)
+    tuner()
