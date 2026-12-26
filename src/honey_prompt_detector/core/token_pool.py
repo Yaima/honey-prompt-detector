@@ -3,7 +3,7 @@ import logging
 import queue
 from typing import Optional
 
-from src.honey_prompt_detector.agents.token_designer_agent import TokenDesignerAgent
+from ..agents.token_designer_agent import TokenDesignerAgent
 
 logger = logging.getLogger("honey_prompt")
 

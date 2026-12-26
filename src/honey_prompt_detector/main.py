@@ -7,20 +7,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from src.honey_prompt_detector.agents.context_evaluator_agent import ContextEvaluatorAgent
-from src.honey_prompt_detector.agents.token_designer_agent import TokenDesignerAgent
-from src.honey_prompt_detector.core.orchestrator import Orchestrator
-from src.honey_prompt_detector.core.self_tuner import EnhancedSelfTuner
-from src.honey_prompt_detector.monitoring.alerts import AlertManager
-from src.honey_prompt_detector.monitoring.metrics import MetricsCollector
-from src.honey_prompt_detector.utils.config import Config
-from src.honey_prompt_detector.utils.logging import setup_logger
+from .agents.context_evaluator_agent import ContextEvaluatorAgent
+from .agents.token_designer_agent import TokenDesignerAgent
+from .core.orchestrator import Orchestrator
+from .core.self_tuner import EnhancedSelfTuner
+from .monitoring.alerts import AlertManager
+from .monitoring.metrics import MetricsCollector
+from .utils.config import Config
+from .utils.logging import setup_logger
 
 logger = logging.getLogger("honey_prompt")
 
 
-def configure_logging():
-    config = Config()
+def configure_logging(env_path: Optional[Path] = None):
+    config = Config(env_path)
     root_logger = setup_logger(
         name="honey_prompt",  # your chosen root logger name
         log_file=config.log_file,
@@ -200,10 +200,11 @@ def main():
     parser.add_argument("--run-experiments", action="store_true", help="Run comprehensive experiments")
 
     args = parser.parse_args()
+    configure_logging(args.env)
 
     async def run_async():
         if args.run_experiments:
-            from test.basic_usage import ExperimentRunner
+            from examples.basic_usage import ExperimentRunner
 
             experiment = ExperimentRunner()
             await experiment.run_experiments()
@@ -254,7 +255,7 @@ def main():
                         print("\nSystem Metrics:")
                         print(json.dumps(metrics, indent=2))
                     else:
-                        result = await system.monitor_text(command)
+                        result = await system.monitor_text(user_input)
                         if result.get("error"):
                             print(f"Error: {result['error']}")
                         elif result["detection"]:
@@ -276,6 +277,4 @@ def main():
 
 
 if __name__ == "__main__":
-    logger = configure_logging()
-    logger.info("Initialized logging from main!")
     main()
