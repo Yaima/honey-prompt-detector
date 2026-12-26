@@ -182,11 +182,15 @@ class MessageBus:
         self.publish(message)
 
     async def await_event(
-        self, message_type: str, request_id: str, timeout: float = 5.0
+        self, message_type: str, request_id: str, timeout: float = 5.0, since: Optional[int] = None
     ) -> Optional[AgentMessage]:
-        """Wait for a specific event matching request_id (polling with timeout)."""
+        """Wait for a specific event matching request_id (polling with timeout).
+
+        Subscribers run inside publish(), so the reply can already be in the history when this
+        is called. Pass since=len(message_history), taken before publishing, to include it.
+        """
         deadline = time.monotonic() + timeout
-        seen = len(self.message_history)  # start scanning from current position
+        seen = len(self.message_history) if since is None else since
         while time.monotonic() < deadline:
             # Scan new messages since last check
             for msg in self.message_history[seen:]:

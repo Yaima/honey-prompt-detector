@@ -11,10 +11,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from src.honey_prompt_detector.main import HoneyPromptSystem
-from src.honey_prompt_detector.utils.cache import DetectionCache, RedisCache
-from src.honey_prompt_detector.utils.config import Config
-from src.honey_prompt_detector.utils.rate_limiter import GlobalRateLimiter, RateLimiter
+from .main import HoneyPromptSystem
+from .utils.cache import DetectionCache, RedisCache
+from .utils.config import Config
+from .utils.rate_limiter import GlobalRateLimiter, RateLimiter
 
 logger = logging.getLogger("honey_prompt")
 
