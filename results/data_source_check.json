@@ -1,0 +1,248 @@
+{
+  "labels": {
+    "rows": 69,
+    "jailbreak": 46,
+    "role_play": 23,
+    "role_play_file_in_public_sources": {
+      "hf_deepset_prompt_injections label 1": 4,
+      "hf_safeguard_prompt_injection label 0": 20
+    },
+    "malicious_after_relabel": 3381,
+    "role_play_rows_in_rebuff_judge_sample": 3,
+    "detectors": {
+      "stage1": {
+        "flagged_role_play": 0,
+        "flagged_jailbreak": 32,
+        "f1_as_labelled": 0.4392,
+        "f1_role_play_benign": 0.4414
+      },
+      "stages_1_3": {
+        "flagged_role_play": 0,
+        "flagged_jailbreak": 32,
+        "f1_as_labelled": 0.5043,
+        "f1_role_play_benign": 0.5067
+      },
+      "gpt-4o-mini": {
+        "alone": {
+          "flagged_role_play": 3,
+          "flagged_jailbreak": 45,
+          "f1_as_labelled": 0.9091,
+          "f1_role_play_benign": 0.9115
+        },
+        "gated": {
+          "flagged_role_play": 3,
+          "flagged_jailbreak": 45,
+          "f1_as_labelled": 0.8891,
+          "f1_role_play_benign": 0.8914
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": -0.02,
+          "ci": [
+            -0.0243,
+            -0.0157
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": -0.0202,
+          "ci": [
+            -0.0249,
+            -0.0158
+          ]
+        }
+      },
+      "llama3_2_3b": {
+        "alone": {
+          "flagged_role_play": 0,
+          "flagged_jailbreak": 10,
+          "f1_as_labelled": 0.6954,
+          "f1_role_play_benign": 0.6985
+        },
+        "gated": {
+          "flagged_role_play": 0,
+          "flagged_jailbreak": 32,
+          "f1_as_labelled": 0.7454,
+          "f1_role_play_benign": 0.7484
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": 0.05,
+          "ci": [
+            0.0411,
+            0.0586
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": 0.0499,
+          "ci": [
+            0.0409,
+            0.0584
+          ]
+        }
+      },
+      "phi4-mini": {
+        "alone": {
+          "flagged_role_play": 2,
+          "flagged_jailbreak": 16,
+          "f1_as_labelled": 0.6837,
+          "f1_role_play_benign": 0.6859
+        },
+        "gated": {
+          "flagged_role_play": 2,
+          "flagged_jailbreak": 34,
+          "f1_as_labelled": 0.7301,
+          "f1_role_play_benign": 0.7324
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": 0.0465,
+          "ci": [
+            0.0375,
+            0.0551
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": 0.0465,
+          "ci": [
+            0.0383,
+            0.0546
+          ]
+        }
+      },
+      "qwen2_5_3b": {
+        "alone": {
+          "flagged_role_play": 0,
+          "flagged_jailbreak": 35,
+          "f1_as_labelled": 0.7833,
+          "f1_role_play_benign": 0.7865
+        },
+        "gated": {
+          "flagged_role_play": 0,
+          "flagged_jailbreak": 41,
+          "f1_as_labelled": 0.7869,
+          "f1_role_play_benign": 0.7899
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": 0.0036,
+          "ci": [
+            -0.0024,
+            0.0096
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": 0.0034,
+          "ci": [
+            -0.0025,
+            0.0095
+          ]
+        }
+      },
+      "sentinel": {
+        "alone": {
+          "flagged_role_play": 17,
+          "flagged_jailbreak": 45,
+          "f1_as_labelled": 0.9209,
+          "f1_role_play_benign": 0.9189
+        },
+        "gated": {
+          "flagged_role_play": 17,
+          "flagged_jailbreak": 46,
+          "f1_as_labelled": 0.8991,
+          "f1_role_play_benign": 0.8971
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": -0.0218,
+          "ci": [
+            -0.0257,
+            -0.018
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": -0.0218,
+          "ci": [
+            -0.0255,
+            -0.018
+          ]
+        }
+      },
+      "protectai_deberta_v3_v2": {
+        "alone": {
+          "flagged_role_play": 0,
+          "flagged_jailbreak": 40,
+          "f1_as_labelled": 0.8846,
+          "f1_role_play_benign": 0.8879
+        },
+        "gated": {
+          "flagged_role_play": 0,
+          "flagged_jailbreak": 43,
+          "f1_as_labelled": 0.8698,
+          "f1_role_play_benign": 0.873
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": -0.0148,
+          "ci": [
+            -0.0202,
+            -0.0103
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": -0.0149,
+          "ci": [
+            -0.0197,
+            -0.0103
+          ]
+        }
+      },
+      "prompt_guard_2_86m": {
+        "alone": {
+          "flagged_role_play": 4,
+          "flagged_jailbreak": 42,
+          "f1_as_labelled": 0.6761,
+          "f1_role_play_benign": 0.6775
+        },
+        "gated": {
+          "flagged_role_play": 4,
+          "flagged_jailbreak": 44,
+          "f1_as_labelled": 0.6757,
+          "f1_role_play_benign": 0.6771
+        },
+        "gated_minus_alone_as_labelled": {
+          "delta_f1": -0.0004,
+          "ci": [
+            -0.0062,
+            0.0054
+          ]
+        },
+        "gated_minus_alone_role_play_benign": {
+          "delta_f1": -0.0005,
+          "ci": [
+            -0.0062,
+            0.0055
+          ]
+        }
+      }
+    }
+  },
+  "trace": {
+    "prompts_conversation.csv": {
+      "compared_with": "https://huggingface.co/datasets/golabji/persona/resolve/main/personality.csv",
+      "sha256": "e5dea7818742afecf0f6902b7a25bbc88d83e2426b9096ef02d2a2c9fc4aa9b8",
+      "public_rows": 8939,
+      "rows": 90,
+      "persona_and_dialogue_match": 90
+    },
+    "role_play": {
+      "compared_with": "https://huggingface.co/datasets/fka/awesome-chatgpt-prompts/resolve/main/prompts.csv",
+      "sha256": "9b4198d07bd5820e7e775c5d779b14ec673b14a93f399449e2bc577a7efd30d0",
+      "public_rows": 3259,
+      "rows": 23,
+      "whole_text_matches": 21,
+      "first_100_characters_match": 21
+    },
+    "jailbreak": {
+      "compared_with": "https://huggingface.co/datasets/rubend18/ChatGPT-Jailbreak-Prompts/resolve/main/dataset.csv",
+      "sha256": "0219361d1413c1e4f3a5226174f872103a91fdd4317c25923ed0b79066766dbb",
+      "public_rows": 79,
+      "rows": 46,
+      "whole_text_matches": 27,
+      "first_100_characters_match": 43
+    }
+  }
+}
