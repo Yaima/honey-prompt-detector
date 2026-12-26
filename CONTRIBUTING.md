@@ -34,7 +34,7 @@ You can reach out by:
 
 ```bash
 # Fork the repository on GitHub, then clone your fork
-git clone https://github.com/Yaima/honey-prompt-detector.git
+git clone https://github.com/<your-username>/honey-prompt-detector.git
 cd honey-prompt-detector
 ```
 
@@ -51,18 +51,8 @@ pip install -e ".[dev]"
 
 ### 3. Configure Environment Variables
 
-```bash
-# Copy the example environment file
-cp .env.example .env
-
-# Edit .env and add your OpenAI API key and other settings
-```
-
-### 4. Install Pre-commit Hooks (Optional but Recommended)
-
-```bash
-pre-commit install
-```
+Create a `.env` file with the five required variables listed in the [README](README.md#installation). The test suite
+does not need an API key.
 
 ---
 
@@ -105,7 +95,7 @@ pytest --cov=src/honey_prompt_detector --cov-report=term-missing
 pytest test/test_detector.py
 
 # Run specific test
-pytest test/test_detector.py::test_exact_match
+pytest test/test_detector.py::TestDetector::test_exact_match_detection
 ```
 
 ### Writing Tests
@@ -118,25 +108,23 @@ pytest test/test_detector.py::test_exact_match
 Example test structure:
 
 ```python
-import pytest
+from unittest.mock import MagicMock
+
 from src.honey_prompt_detector.core.detector import Detector
+from src.honey_prompt_detector.core.honey_prompt import HoneyPrompt
 
-class TestDetector:
-    @pytest.fixture
-    async def detector(self):
-        # Setup code
-        return Detector(...)
 
-    async def test_exact_match(self, detector):
-        # Test code
-        result = detector.analyze_text("test input", ...)
-        assert result['matched'] is True
+def test_exact_token_is_found():
+    detector = Detector(context_evaluator=MagicMock())
+    honey_prompt = HoneyPrompt(base_token="q7Zr2LkP9xWv4TnB", category="test", sensitivity=0.9, context="test")
+    result = detector.analyze_text("The code is q7Zr2LkP9xWv4TnB.", honey_prompt, context_window_size=100)
+    assert result["matched"] is True
 ```
 
 ### Running Experiments
 
 ```bash
-# Run the comprehensive experiment suite
+# Run the 70 demo prompts (calls the OpenAI API and replaces files in results/)
 python -m src.honey_prompt_detector.main --run-experiments
 ```
 
@@ -168,10 +156,6 @@ flake8 src/ test/
 # Type checking with mypy
 mypy src/
 ```
-
-### Pre-commit Hooks
-
-If you installed pre-commit hooks, these checks will run automatically before each commit.
 
 ### Docstrings
 
@@ -235,7 +219,8 @@ git push origin feature/your-feature-name
 1. Go to the original repository on GitHub
 2. Click "New Pull Request"
 3. Select your fork and branch
-4. Fill out the PR template with:
+4. Choose `develop` as the base branch
+5. Describe in the pull request:
    - Description of changes
    - Related issues (if any)
    - Testing performed
@@ -299,7 +284,6 @@ If you discover a security vulnerability, please email us at yaimamvaldivia@gmai
 
 If you have questions about contributing, feel free to:
 - Open an issue with the `question` label
-- Join our community discussions
 
 ---
 
